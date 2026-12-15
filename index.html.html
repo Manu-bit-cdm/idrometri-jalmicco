@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f181c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Idrometri Jalmicco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f181c;--txt:#e8f0ee;--mut:#9fb0ae;--line:#2a383c;
+  --normale:#94d0c0;--guardia:#f3cf6d;--presidio1:#f6a868;--presidio2:#f28f84;--neutro:#b4c4ca;--ink:#10231f}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--txt);font-family:"Avenir Next",Avenir,"Nunito Sans",sans-serif;font-weight:400;min-height:100vh;
+  padding:env(safe-area-inset-top) 0 calc(40px + env(safe-area-inset-bottom));font-variant-numeric:lining-nums}
+a{color:var(--normale)}
+header,main{max-width:1100px;margin:0 auto;padding:0 16px}
+header{display:flex;align-items:center;gap:12px;padding-top:18px;padding-bottom:4px;flex-wrap:wrap}
+h1{font-size:1.45rem;font-weight:600}
+.status{display:flex;align-items:center;gap:7px;font-size:.85rem;color:var(--mut);margin-left:auto}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--guardia);flex:none}
+.dot.ok{background:var(--normale)} .dot.err{background:var(--presidio2)}
+h2{font-size:1.1rem;font-weight:600;margin:22px 0 12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+.card{background:var(--neutro);color:var(--ink);border-radius:18px;padding:20px;min-width:0}
+.card.s0{background:var(--normale)}.card.s1{background:var(--guardia)}.card.s2{background:var(--presidio1)}.card.s3{background:var(--presidio2)}
+.card.vecchio{background:var(--neutro)}
+.testa{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+h3{font-size:1.4rem;font-weight:600;line-height:1.2}
+.fiume{font-size:.9rem;opacity:.8;margin-top:3px}
+.stato{display:flex;align-items:center;gap:8px;background:#10231f2b;border-radius:99px;padding:5px 11px;font-size:.8rem;font-weight:500;white-space:nowrap}
+.stato::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.mezzo{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-top:12px}
+.val{font-size:2.9rem;font-weight:600;line-height:1.05;white-space:nowrap}
+.val small{font-size:1.1rem;font-weight:400;margin-left:6px;opacity:.8}
+.mini{width:104px;height:40px;flex:none;margin-bottom:6px}
+.frase{font-size:.88rem;line-height:1.45;margin-top:10px}
+.barra{position:relative;height:10px;border-radius:99px;background:#10231f3d;margin-top:14px}
+.barra i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--ink)}
+.barra b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.75;box-shadow:0 0 0 1px #ffffff55}
+.piede{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:.88rem}
+.piede span{opacity:.82}
+.piede button{font:500 .88rem/1.3 inherit;font-family:inherit;color:inherit;background:none;border:0;min-height:44px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.nota{font-size:.82rem;line-height:1.45;margin-top:10px;background:#10231f1f;border-radius:10px;padding:8px 10px}
+.periodo{display:flex;gap:6px;margin-top:4px}
+.periodo button{flex:1;min-height:44px;font:500 .82rem inherit;font-family:inherit;color:inherit;background:#10231f1f;border:0;border-radius:10px;cursor:pointer}
+.periodo button[aria-pressed=true]{background:var(--ink);color:#fff}
+.graf{position:relative;margin-top:12px;min-height:170px}
+.graf svg{display:block;width:100%;touch-action:pan-y}
+.graf text{font-size:11.5px;fill:var(--ink)}
+.tip{position:absolute;top:0;background:var(--ink);color:#fff;border-radius:8px;padding:4px 8px;font-size:.78rem;white-space:nowrap;pointer-events:none}
+.avviso{border:1px solid var(--guardia);border-radius:12px;padding:12px 14px;font-size:.88rem;line-height:1.5;margin-top:12px}
+[hidden]{display:none!important}
+button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+footer{font-size:.82rem;color:var(--mut);line-height:1.6;margin-top:24px}
+footer p+p{margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>Idrometri Jalmicco</h1>
+  <div class="status" role="status"><i class="dot" id="dot"></i><span id="agg">carico…</span></div></header>
+<main>
+  <div class="avviso" id="msg" hidden></div>
+  <div id="bacini"></div>
+  <footer>
+    <p>Il livello è riferito allo zero del singolo idrometro, non è la profondità dell’acqua: può essere negativo e non si confronta tra stazioni diverse.</p>
+    <p>Soglie di Viscone, Versa e Pieris dalla tabella regionale del servizio di piena, di Gradisca da un documento della Protezione Civile del 2014, di Prepotto da un bollettino del 2024. Potrebbero essere cambiate. Dati non validati: per le allerte valgono solo i canali ufficiali.</p>
+    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
+  </footer>
+</main>
+<script>
+/* soglie = [guardia, 1° presidio, 2° presidio] in metri; basta anche la sola guardia */
+const BACINI=['Torre','Judrio e Versa','Isonzo'];
+const STAZIONI=[
+ {id:203,nome:'Viscone', fiume:'Torrente Torre', bacino:0,soglie:[2.40,3.00,3.50]},
+ {id:141,nome:'Prepotto',fiume:'Torrente Judrio',bacino:1,soglie:[2.00,2.90]},
+ {id:630,nome:'Medea',   fiume:'Torrente Judrio',bacino:1},
+ {id:125,nome:'Versa',   fiume:'Torrente Judrio, Ponte di Versa',bacino:1,soglie:[3.00,3.50,4.00]},
+ {id:67, nome:'Gradisca',fiume:'Fiume Isonzo',   bacino:2,soglie:[7.80,8.30,9.00]},
+ {id:115,nome:'Pieris',  fiume:'Fiume Isonzo',   bacino:2,soglie:[5.60,6.30,7.00]}
+];
+const API='https://monitor.protezionecivile.fvg.it/api';
+const OGNI=5*60e3, TZ='Europe/Rome';
+const dati={};              // id -> [[minuti epoch, metri], ...]
+let ore=72, diretta=null;   // diretta: null = da provare, true/false = esito
+try{ore=+localStorage.getItem('idro-ore')||72}catch(e){}
+
+const $=s=>document.querySelector(s);
+const n2=(x,segno)=>(segno&&x>0?'+':'')+x.toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2}).replace('-','−');
+const df=o=>new Intl.DateTimeFormat('it-IT',{timeZone:TZ,...o});
+const fOra=df({hour:'2-digit',minute:'2-digit'}),fGio=df({weekday:'short',day:'numeric'}),
+      fTut=df({weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const dt=m=>new Date(m*60e3);
+function h(tag,cls,testo){const e=document.createElement(tag);if(cls)e.className=cls;if(testo!=null)e.textContent=testo;return e}
+function s(tag,attr,testo){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const k in attr)e.setAttribute(k,attr[k]);if(testo!=null)e.textContent=testo;return e}
+
+/* ---------- dati ---------- */
+function unisci(id,punti){
+  const m=new Map(dati[id]||[]);for(const [t,v] of punti)if(Number.isFinite(t)&&Number.isFinite(v))m.set(t,v);
+  const min=Date.now()/60e3-7*1440;
+  dati[id]=[...m].filter(p=>p[0]>=min).sort((a,b)=>a[0]-b[0]);
+}
+async function leggi(url){
+  const c=new AbortController(),to=setTimeout(()=>c.abort(),12000);
+  try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error(r.status);return await r.json()}
+  finally{clearTimeout(to)}
+}
+async function daArchivio(){
+  // Il file aggiornato dall'azione sta nel repository: lo leggo da lì, senza aspettare una nuova pubblicazione.
+  const u=location.hostname.match(/^([^.]+)\.github\.io$/),repo=location.pathname.split('/')[1];
+  const vie=[];
+  if(u&&repo)vie.push(`https://raw.githubusercontent.com/${u[1]}/${repo}/HEAD/dati.json`);
+  vie.push('dati.json');
+  for(const v of vie){try{const j=await leggi(v);for(const id in j.stazioni)unisci(id,j.stazioni[id]);return true}catch(e){}}
+  return false;
+}
+async function daApi(){
+  if(diretta===false)return;
+  const iso=d=>d.toISOString().slice(0,19).replace('T','%20');
+  const uno=async st=>{
+    const a=dati[st.id],da=a&&a.length?new Date(a[a.length-1][0]*60e3-36e5):new Date(Date.now()-7*864e5);
+    const j=await leggi(`${API}/stations/${st.id}/sensors/24/measures?from=${iso(da)}&to=${iso(new Date(Date.now()+864e5))}&last=10000&offset=0`);
+    if(j.result!=='OK')throw Error('risposta');
+    unisci(st.id,j.measures.filter(m=>m.value!=null).map(m=>[Date.parse(m.dt.replace(' ','T')+'Z')/60e3,+m.value]));
+  };
+  // Se il browser non può leggere l'API, lo scopro con la prima stazione e non insisto.
+  try{await uno(STAZIONI[0]);diretta=true}catch(e){if(diretta===null)diretta=false;return}
+  await Promise.allSettled(STAZIONI.slice(1).map(uno));
+}
+
+/* ---------- calcoli ---------- */
+const med=a=>{const b=[...a].sort((x,y)=>x-y),k=b.length>>1;return b.length%2?b[k]:(b[k-1]+b[k])/2};
+function esame(st){
+  const a=dati[st.id];if(!a||!a.length)return null;
+  const [t,v]=a[a.length-1];
+  // tendenza: mediana dell'ultima ora contro quella di tre ore prima, così il rumore del sensore pesa poco
+  const A=a.filter(p=>p[0]>t-60).map(p=>p[1]),B=a.filter(p=>p[0]>t-240&&p[0]<=t-180).map(p=>p[1]);
+  let su=0,giu=0;const u=a.filter(p=>p[0]>t-1440);
+  for(let i=1;i<u.length;i++){const d=u[i][1]-u[i-1][1];if(d>=.25)su++;if(d<=-.25)giu++}
+  return {t,v,d3:A.length&&B.length?Math.round((med(A)-med(B))*100):null,salti:su>1&&giu>1,
+    vecchio:Date.now()/60e3-t>180,liv:st.soglie?st.soglie.filter(x=>v>=x).length:null};
+}
+const STATI=['Normale','Guardia','1° presidio','2° presidio'],NOMI=['guardia','1° presidio','2° presidio'];
+const tendenza=e=>e.salti?'tendenza non affidabile':e.d3==null?'tendenza non disponibile':
+  Math.abs(e.d3)<3?'stabile nelle ultime 3 ore':`${e.d3>0?'in aumento':'in calo'} di ${Math.abs(e.d3)} cm in 3 ore`;
+
+/* ---------- disegno ---------- */
+const aperte=new Set();
+// almeno mezzo metro in verticale, così un centimetro non sembra una piena
+function scala(a){let lo=Math.min(...a.map(p=>p[1])),hi=Math.max(...a.map(p=>p[1]));
+  const sp=Math.max(.5,(hi-lo)*1.2),c=(hi+lo)/2;return [c-sp/2,c+sp/2]}
+const traccia=(a,x,y)=>a.map((p,i)=>(i&&p[0]-a[i-1][0]<=120?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('');
+function mini(st,e){
+  const g=s('svg',{viewBox:'0 0 104 40',class:'mini',role:'img','aria-label':'Andamento delle 24 ore prima dell’ultima misura'});
+  const a=dati[st.id].filter(p=>p[0]>=e.t-1440),[lo,hi]=scala(a);
+  const x=t=>1+(t-e.t+1440)/1440*99,y=v=>38-(v-lo)/(hi-lo)*36;
+  const d=s('path',{d:traccia(a,x,y),fill:'none','stroke-width':2.2,'stroke-linejoin':'round',stroke:'#10231f'});
+  g.append(d,s('circle',{cx:x(e.t),cy:y(e.v),r:3,fill:'#10231f'}));return g;
+}
+function scheda(st){
+  const e=esame(st),c=h('section','card'),testa=h('div','testa'),nomi=h('div');
+  nomi.append(h('h3','',st.nome),h('p','fiume',st.fiume));testa.append(nomi);c.append(testa);
+  if(!e){testa.append(h('span','stato','Nessun dato'));return c}
+  testa.append(h('span','stato',e.vecchio?'Dato vecchio':st.soglie?STATI[e.liv]:'Senza soglia'));
+  if(st.soglie)c.classList.add('s'+e.liv);if(e.vecchio)c.classList.add('vecchio');
+  const m=h('div','mezzo'),v=h('p','val',n2(e.v));v.append(h('small','','m'));m.append(v,mini(st,e));c.append(m);
+  if(st.soglie){
+    const G=st.soglie[0];
+    c.append(h('p','frase',(e.v<0?`Sotto lo zero idrometrico; guardia a ${n2(G)} m`:`${Math.round(e.v/G*100)}% della guardia (${n2(G)} m)`)+' · '+tendenza(e)));
+    const max=Math.max(G*1.25,e.v*1.05),b=h('div','barra'),i=h('i');b.setAttribute('aria-hidden','true');
+    i.style.width=Math.max(0,e.v)/max*100+'%';b.append(i);
+    st.soglie.forEach(x=>{if(x<max*.99){const k=h('b');k.style.left=x/max*100+'%';b.append(k)}});c.append(b);
+  }else{const f=tendenza(e);c.append(h('p','frase',f[0].toUpperCase()+f.slice(1)))}
+  if(e.salti)c.append(h('p','nota','Misura instabile: nelle ultime 24 ore salta più volte di almeno 25 cm. Probabile disturbo del sensore.'));
+  const on=aperte.has(st.id),p=h('div','piede'),bt=h('button','',on?'Chiudi il grafico':'Vedi il grafico');
+  const ieri=Date.now()/60e3-e.t>1080;
+  p.append(h('span','',`Misura ${ieri?'di '+fTut.format(dt(e.t)):'delle '+fOra.format(dt(e.t))}`),bt);
+  bt.setAttribute('aria-expanded',on);bt.onclick=()=>{on?aperte.delete(st.id):aperte.add(st.id);disegna()};c.append(p);
+  if(on){const per=h('div','periodo');
+    for(const [o,n] of [[24,'24 ore'],[72,'3 giorni'],[168,'7 giorni']]){const b=h('button','',n);b.setAttribute('aria-pressed',o===ore);
+      b.onclick=()=>{ore=o;try{localStorage.setItem('idro-ore',o)}catch(x){}disegna()};per.append(b)}
+    const g=h('div','graf');g.dataset.id=st.id;c.append(per,g)}
+  return c;
+}
+function grafico(box,st){
+  const fine=Date.now()/60e3,ini=fine-ore*60,a=(dati[st.id]||[]).filter(p=>p[0]>=ini);
+  if(a.length<2){box.append(h('p','frase','Nessuna lettura in questo periodo'));return}
+  const W=box.clientWidth||320,H=170,L=38,R=8,T=14,B=22,[lo,hi]=scala(a),INK='#10231f';
+  const x=t=>L+(t-ini)/(fine-ini)*(W-L-R),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const g=s('svg',{viewBox:`0 0 ${W} ${H}`,height:H,role:'img','aria-label':`Andamento a ${st.nome}, ultimo valore ${n2(a[a.length-1][1])} metri`});
+  const linea=(x1,x2,y1,y2,tr)=>g.append(s('line',{x1,x2,y1,y2,stroke:INK,...(tr?{'stroke-dasharray':'5 4','stroke-width':1.5}:{'stroke-opacity':.18})}));
+  const passo=[.1,.2,.5,1,2,5].find(p=>(hi-lo)/p<=4)||10;
+  for(let k=Math.ceil(lo/passo);k*passo<=hi;k++){const v=k*passo;linea(L,W-R,y(v),y(v));
+    g.append(s('text',{x:L-6,y:y(v)+4,'text-anchor':'end'},v.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1}).replace('-','−')))}
+  let ultima=-99;
+  for(let t=Math.ceil(ini/60)*60;t<fine;t+=60){const hh=+fOra.format(dt(t)).slice(0,2);
+    if(ore===24?hh%6:hh)continue;const X=x(t);linea(X,X,T,H-B);
+    if(X-ultima>50&&X<W-44){g.append(s('text',{x:X+3,y:H-6},(ore===24?fOra:fGio).format(dt(t))));ultima=X}}
+  (st.soglie||[]).forEach((v,k)=>{if(v>lo&&v<hi){linea(L,W-R,y(v),y(v),1);g.append(s('text',{x:L+4,y:y(v)-4},NOMI[k]))}});
+  g.append(s('path',{d:traccia(a,x,y),fill:'none',stroke:INK,'stroke-width':2.2,'stroke-linejoin':'round'}));
+  const pt=s('circle',{r:4,fill:INK}),metti=p=>{pt.setAttribute('cx',x(p[0]));pt.setAttribute('cy',y(p[1]))};
+  metti(a[a.length-1]);g.append(pt);
+  const tip=h('div','tip');tip.hidden=true;box.append(g,tip);
+  const mostra=ev=>{const b=g.getBoundingClientRect(),t=ini+((ev.clientX-b.left)*W/b.width-L)/(W-L-R)*(fine-ini);
+    const p=a.reduce((m,q)=>Math.abs(q[0]-t)<Math.abs(m[0]-t)?q:m);metti(p);tip.hidden=false;
+    tip.textContent=`${fTut.format(dt(p[0]))} · ${n2(p[1])} m`;tip.style.left=Math.max(0,Math.min(box.clientWidth-tip.offsetWidth,x(p[0])-tip.offsetWidth/2))+'px'};
+  g.addEventListener('pointerdown',mostra);g.addEventListener('pointermove',mostra);
+  g.addEventListener('pointerleave',()=>{tip.hidden=true;metti(a[a.length-1])});
+}
+function disegna(){
+  $('#bacini').replaceChildren(...BACINI.flatMap((n,i)=>{const g=h('div','grid');
+    g.append(...STAZIONI.filter(x=>x.bacino===i).map(scheda));return [h('h2','',n),g]}));
+  document.querySelectorAll('.graf').forEach(g=>grafico(g,STAZIONI.find(x=>x.id===+g.dataset.id)));
+  const t=Math.max(0,...STAZIONI.map(x=>{const a=dati[x.id];return a&&a.length?a[a.length-1][0]:0})),eta=Date.now()/60e3-t;
+  $('#dot').className='dot '+(!t||eta>180?'err':eta<=90?'ok':'');
+  $('#agg').textContent=!t?'nessun dato':eta<=90?'aggiornato':'in ritardo';
+  const m=$('#msg');m.hidden=!!t&&eta<=180;
+  m.textContent=!t?'Non ci sono ancora dati. Su GitHub apri Actions, scegli “Aggiorna idrometri” e premi “Run workflow”, poi ricarica.':
+    'I dati sono vecchi di oltre tre ore: l’aggiornamento potrebbe essersi fermato.';
+}
+
+/* ---------- avvio ---------- */
+let occupato=false,ultimo=0;
+async function aggiorna(){
+  if(occupato)return;occupato=true;
+  try{await daArchivio();disegna();await daApi();disegna();ultimo=Date.now()}finally{occupato=false}
+}
+setInterval(()=>{if(!document.hidden)aggiorna()},OGNI);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ultimo>60e3)aggiorna()});
+let larg=innerWidth;addEventListener('resize',()=>{if(innerWidth!==larg){larg=innerWidth;disegna()}});
+aggiorna();
+</script>
+</body>
+</html>
