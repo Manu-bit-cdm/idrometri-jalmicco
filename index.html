@@ -149,6 +149,25 @@ const STATI=['Normale','Guardia','1° presidio','2° presidio'],NOMI=['guardia',
 const tendenza=e=>e.salti?'tendenza non affidabile':e.d3==null?'tendenza non disponibile':
   Math.abs(e.d3)<3?'stabile nelle ultime 3 ore':`${e.d3>0?'in aumento':'in calo'} di ${Math.abs(e.d3)} cm in 3 ore`;
 
+/* ---------- colore secondo il livello ----------
+   quota della guardia -> colore: verde scuro fino al 60%, poi ocra e arancio, rosso dal 100% */
+const COLORI=[[.6,[16,35,31]],[.75,[122,82,0]],[.9,[168,62,8]],[1,[176,0,24]]];
+function colore(st,v){
+  if(!st.soglie)return 'rgb(16,35,31)';
+  const q=v/st.soglie[0];let i=COLORI.findIndex(c=>q<c[0]);
+  if(i===0)return `rgb(${COLORI[0][1]})`;if(i<0)return `rgb(${COLORI[COLORI.length-1][1]})`;
+  const [a,A]=COLORI[i-1],[b,B]=COLORI[i],k=(q-a)/(b-a);return `rgb(${A.map((x,j)=>Math.round(x+(B[j]-x)*k))})`;
+}
+// sfumatura verticale agganciata ai metri: ogni punto della linea prende il colore del suo livello
+let nGrad=0;
+function tinta(g,st,y){
+  if(!st.soglie)return colore(st,0);
+  const G=st.soglie[0],id='liv'+(++nGrad),lo=COLORI[0][0]*G,hi=G;
+  const l=s('linearGradient',{id,gradientUnits:'userSpaceOnUse',x1:0,x2:0,y1:y(lo),y2:y(hi)});
+  for(const [q] of COLORI)l.append(s('stop',{offset:(q*G-lo)/(hi-lo),'stop-color':colore(st,q*G)}));
+  g.append(l);return `url(#${id})`;
+}
+
 /* ---------- disegno ---------- */
 const aperte=new Set();
 // almeno mezzo metro in verticale, così un centimetro non sembra una piena
@@ -159,8 +178,8 @@ function mini(st,e){
   const g=s('svg',{viewBox:'0 0 104 40',class:'mini',role:'img','aria-label':'Andamento delle 24 ore prima dell’ultima misura'});
   const a=dati[st.id].filter(p=>p[0]>=e.t-1440),[lo,hi]=scala(a);
   const x=t=>1+(t-e.t+1440)/1440*99,y=v=>38-(v-lo)/(hi-lo)*36;
-  const d=s('path',{d:traccia(a,x,y),fill:'none','stroke-width':2.2,'stroke-linejoin':'round',stroke:'#10231f'});
-  g.append(d,s('circle',{cx:x(e.t),cy:y(e.v),r:3,fill:'#10231f'}));return g;
+  const d=s('path',{d:traccia(a,x,y),fill:'none','stroke-width':2.2,'stroke-linejoin':'round',stroke:tinta(g,st,y)});
+  g.append(d,s('circle',{cx:x(e.t),cy:y(e.v),r:3,fill:colore(st,e.v)}));return g;
 }
 function scheda(st){
   const e=esame(st),c=h('section','card'),testa=h('div','testa'),nomi=h('div');
@@ -173,7 +192,7 @@ function scheda(st){
     const G=st.soglie[0];
     c.append(h('p','frase',(e.v<0?`Sotto lo zero idrometrico; guardia a ${n2(G)} m`:`${Math.round(e.v/G*100)}% della guardia (${n2(G)} m)`)+' · '+tendenza(e)));
     const max=Math.max(G*1.25,e.v*1.05),b=h('div','barra'),i=h('i');b.setAttribute('aria-hidden','true');
-    i.style.width=Math.max(0,e.v)/max*100+'%';b.append(i);
+    i.style.width=Math.max(0,e.v)/max*100+'%';i.style.background=colore(st,e.v);b.append(i);
     st.soglie.forEach(x=>{if(x<max*.99){const k=h('b');k.style.left=x/max*100+'%';b.append(k)}});c.append(b);
   }else{const f=tendenza(e);c.append(h('p','frase',f[0].toUpperCase()+f.slice(1)))}
   if(e.salti)c.append(h('p','nota','Misura instabile: nelle ultime 24 ore salta più volte di almeno 25 cm. Probabile disturbo del sensore.'));
@@ -202,8 +221,8 @@ function grafico(box,st){
     if(ore===24?hh%6:hh)continue;const X=x(t);linea(X,X,T,H-B);
     if(X-ultima>50&&X<W-44){g.append(s('text',{x:X+3,y:H-6},(ore===24?fOra:fGio).format(dt(t))));ultima=X}}
   (st.soglie||[]).forEach((v,k)=>{if(v>lo&&v<hi){linea(L,W-R,y(v),y(v),1);g.append(s('text',{x:L+4,y:y(v)-4},NOMI[k]))}});
-  g.append(s('path',{d:traccia(a,x,y),fill:'none',stroke:INK,'stroke-width':2.2,'stroke-linejoin':'round'}));
-  const pt=s('circle',{r:4,fill:INK}),metti=p=>{pt.setAttribute('cx',x(p[0]));pt.setAttribute('cy',y(p[1]))};
+  g.append(s('path',{d:traccia(a,x,y),fill:'none',stroke:tinta(g,st,y),'stroke-width':2.4,'stroke-linejoin':'round'}));
+  const pt=s('circle',{r:4}),metti=p=>{pt.setAttribute('fill',colore(st,p[1]));pt.setAttribute('cx',x(p[0]));pt.setAttribute('cy',y(p[1]))};
   metti(a[a.length-1]);g.append(pt);
   const tip=h('div','tip');tip.hidden=true;box.append(g,tip);
   const mostra=ev=>{const b=g.getBoundingClientRect(),t=ini+((ev.clientX-b.left)*W/b.width-L)/(W-L-R)*(fine-ini);
