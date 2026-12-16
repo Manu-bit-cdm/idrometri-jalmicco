@@ -57,6 +57,7 @@ h3{font-size:1.4rem;font-weight:600;line-height:1.2}
 .bacino table{width:100%;border-collapse:collapse}
 .bacino th{font-weight:400;text-align:right;padding:2px 0 4px}.bacino td{text-align:right;color:var(--txt);padding:3px 0;font-variant-numeric:tabular-nums}
 .bacino th:first-child,.bacino td:first-child{text-align:left}
+.bacino .slo{margin-top:10px}.bacino td+td,.bacino th+th{padding-left:10px;white-space:nowrap}.bacino .su1 td{color:var(--presidio1);font-weight:600}.bacino .su2 td{color:var(--presidio2);font-weight:600}
 .prev{margin-top:8px;color:var(--txt);line-height:1.4}
 .bacino summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 .bacino summary::-webkit-details-marker{display:none}
@@ -81,7 +82,7 @@ footer p+p{margin-top:8px}
   <footer>
     <p>Il livello è riferito allo zero del singolo idrometro, non è la profondità dell’acqua: può essere negativo e non si confronta tra stazioni diverse.</p>
     <p>Soglie di Viscone, Versa, Mariano e Pieris dalla tabella regionale del servizio di piena, di Gradisca da un documento della Protezione Civile del 2014, di Prepotto da un bollettino del 2024. Quella di Medea è solo una stima. Potrebbero essere cambiate. Dati non validati: per le allerte valgono solo i canali ufficiali.</p>
-    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; pioggia prevista <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
+    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; Slovenia: <a href="https://www.arso.gov.si/">ARSO</a>; pioggia prevista <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
   </footer>
 </main>
 <script>
@@ -94,7 +95,8 @@ const BACINI=[
  {nome:'Judrio e Versa',pioggia:[[189,'Tribil Inferiore'],[48,'Cormons']],monte:[46.10,13.57],
   corsa:['Prepotto','un’ora e mezza','Visinale','un’ora e un quarto','Medea','meno di un’ora','Ponte di Versa','2 ore e mezza','Villesse'],
   nov:'Il 17 novembre 2025 il colmo è passato alle 5:00 a Prepotto, alle 8:15 a Ponte di Versa e alle 11:00 a Villesse.'},
- {nome:'Isonzo',pioggia:[[594,'Gorizia']],monte:[46.20,13.72],
+ {nome:'Isonzo',pioggia:[['si_BOVEC','Plezzo (Bovec)'],['si_KRN','Krn, sopra Caporetto'],['si_AJDOV-INA_DOLENJE','Aidussina'],[594,'Gorizia']],monte:[46.20,13.72],
+  slovenia:[['8080','Isonzo a Caporetto'],['8180','Isonzo a Salcano'],['8565','Vipacco ad Aidussina'],['8601','Vipacco a Merna']],
   corsa:['Gorizia','2 ore','Gradisca','2 ore','Pieris'],
   nov:'Il 17 novembre 2025 il colmo è passato alle 6:00 a Gorizia, alle 9:00 a Gradisca e alle 13:00 a Pieris.'}
 ];
@@ -111,6 +113,7 @@ const STAZIONI=[
 const API='https://monitor.protezionecivile.fvg.it/api';
 const OGNI=5*60e3, TZ='Europe/Rome';
 const piove={};              // id pluviometro -> [minuti epoch, mm in 1 ora, mm in 24 ore]
+const slo={};                // codice ARSO -> [minuti epoch, portata m³/s, tre soglie di piena]
 let previsto=null,previstoAlle=0; // una voce per bacino: {mm, t dell'ora più piovosa}
 const dati={};              // id -> [[minuti epoch, metri], ...]
 let ore=72, diretta=null;   // diretta: null = da provare, true/false = esito
@@ -144,7 +147,8 @@ async function daArchivio(){
   if(u&&repo)vie.push(`https://raw.githubusercontent.com/${u[1]}/${repo}/HEAD/dati.json`);
   vie.push('dati.json');
   for(const v of vie){try{const j=await leggi(v);for(const id in j.stazioni)unisci(id,j.stazioni[id]);
-    for(const id in j.pioggia||{})if(!piove[id]||piove[id][0]<j.pioggia[id][0])piove[id]=j.pioggia[id];return true}catch(e){}}
+    for(const id in j.pioggia||{})if(!piove[id]||piove[id][0]<j.pioggia[id][0])piove[id]=j.pioggia[id];
+    for(const id in j.slovenia||{})if(!slo[id]||slo[id][0]<j.slovenia[id][0])slo[id]=j.slovenia[id];return true}catch(e){}}
   return false;
 }
 async function daApi(){
@@ -159,11 +163,21 @@ async function daApi(){
   // Se il browser non può leggere l'API, lo scopro con la prima stazione e non insisto.
   try{await uno(STAZIONI[0]);diretta=true}catch(e){if(diretta===null)diretta=false;return}
   await Promise.allSettled(STAZIONI.slice(1).map(uno));
-  await Promise.allSettled(BACINI.flatMap(b=>b.pioggia).map(async ([id])=>{
+  await Promise.allSettled(BACINI.flatMap(b=>b.pioggia).filter(p=>typeof p[0]==='number').map(async ([id])=>{
     const ult=async sen=>{const j=await leggi(`${API}/stations/${id}/sensors/${sen}/measures?from=${iso(new Date(Date.now()-108e5))}&to=${iso(new Date(Date.now()+864e5))}&last=100&offset=0`);
       const m=(j.measures||[]).filter(x=>x.value!=null).map(x=>[Date.parse(x.dt.replace(' ','T')+'Z')/60e3,+x.value]).sort((a,b)=>a[0]-b[0]);return m[m.length-1]};
     const [a,b]=await Promise.all([ult(53),ult(57)]);if(a&&b)piove[id]=[b[0],a[1],b[1]];
   }));
+}
+async function daSlovenia(){
+  try{const c=new AbortController(),to=setTimeout(()=>c.abort(),12000);
+    const r=await fetch('https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml',{signal:c.signal,cache:'no-store'});const x=await r.text();clearTimeout(to);
+    const doc=new DOMParser().parseFromString(x,'application/xml');
+    for(const [id] of BACINI.flatMap(b=>b.slovenia||[])){const p=doc.querySelector(`postaja[sifra="${id}"]`);if(!p)continue;
+      const v=k=>parseFloat((p.querySelector(k)||{}).textContent),t=Date.parse(p.querySelector('datum_cet').textContent.replace(' ','T')+'+01:00')/60e3;
+      const a=[t,v('pretok'),v('prvi_vv_pretok'),v('drugi_vv_pretok'),v('tretji_vv_pretok')];
+      if(a.every(Number.isFinite)&&(!slo[id]||slo[id][0]<=t))slo[id]=a}
+  }catch(e){}
 }
 async function daMeteo(){
   if(Date.now()-previstoAlle<18e5)return;
@@ -282,6 +296,11 @@ function riquadro(b,i){
   for(const [id,n] of b.pioggia){const p=piove[id],ok=p&&Date.now()/60e3-p[0]<180,q=h('tr');
     q.append(h('td','',n),h('td','',ok?mm(p[1])+' mm':'—'),h('td','',ok?mm(p[2])+' mm':'—'));t.append(q)}
   c.append(t);
+  if(b.slovenia){const s2=h('table','slo'),r2=h('tr');['Portata in Slovenia','Ora','1ª soglia'].forEach(x=>r2.append(h('th','',x)));s2.append(r2);
+    for(const [id,n] of b.slovenia){const p=slo[id],ok=p&&Date.now()/60e3-p[0]<180,q=h('tr'),g=ok?p.slice(2).filter(s=>p[1]>=s).length:0;
+      if(g)q.className='su'+Math.min(g,2);
+      q.append(h('td','',g?`${n}: ${g}ª soglia`:n),h('td','',ok?p[1].toLocaleString('it-IT',{maximumFractionDigits:p[1]<10?1:0})+' m³/s':'—'),h('td','',p?p[2].toLocaleString('it-IT'):'—'));s2.append(q)}
+    c.append(s2)}
   const f=previsto&&previsto[i];
   c.append(h('p','prev',!f?'Previsione a monte non disponibile':f.mm<.5?'Prossime 24 ore a monte: niente pioggia prevista':
     `Prossime 24 ore a monte: ${Math.round(f.mm)} mm previsti, di più verso le ${fOra.format(dt(f.t))}`));
@@ -307,7 +326,7 @@ function disegna(){
 let occupato=false,ultimo=0;
 async function aggiorna(){
   if(occupato)return;occupato=true;
-  try{await daArchivio();disegna();await Promise.all([daApi(),daMeteo()]);disegna();ultimo=Date.now()}finally{occupato=false}
+  try{await daArchivio();disegna();await Promise.all([daApi(),daMeteo(),daSlovenia()]);disegna();ultimo=Date.now()}finally{occupato=false}
 }
 setInterval(()=>{if(!document.hidden)aggiorna()},OGNI);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ultimo>60e3)aggiorna()});

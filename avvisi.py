@@ -32,6 +32,8 @@ DOPO = {
 PAUSA = 720       # minuti senza salite rapide prima di poter avvisare di nuovo
 # simboli e parole all'inizio del titolo, uno per gradino
 GRADINI = ['', "🟠 80% della guardia", '🔴🚨 GUARDIA', '🔴🔴🚨 1° PRESIDIO', '🔴🔴🔴🚨 2° PRESIDIO']
+# portate in Slovenia: le tre soglie di piena ufficiali arrivano con i dati di ARSO
+SLOVENIA = {'8080': 'Isonzo a Caporetto', '8180': 'Isonzo a Salcano', '8565': 'Vipacco ad Aidussina', '8601': 'Vipacco a Merna'}
 ISTERESI = 0.10   # per scendere di gradino serve stare 10 cm sotto la soglia
 FERMO = 120       # minuti senza letture prima di avvisare
 
@@ -142,11 +144,32 @@ def controlla(dati, stato):
     return errori
 
 
+def controlla_slovenia(fiumi, stato):
+    errori = 0
+    for sid, nome in SLOVENIA.items():
+        if sid not in fiumi or adesso - fiumi[sid][0] > FERMO:
+            continue
+        t, q, *soglie = fiumi[sid]
+        prima = stato.get('si_' + sid, 0)
+        su, giu = sum(q >= s for s in soglie), sum(q >= s * 0.9 for s in soglie)
+        g = max(su, min(prima, giu))
+        try:
+            if g > prima:
+                manda(f'{"🟠" if g == 1 else "🔴🚨"} SLOVENIA, {g}ª SOGLIA DI PIENA · {nome}',
+                      f'{q:.0f} m³/s alle {ora(t)}, soglia {soglie[g - 1]:.0f}. L\'acqua deve ancora arrivare a Gradisca e Pieris.', 4 if g == 1 else 5)
+            stato['si_' + sid] = g
+        except Exception as e:
+            errori += 1
+            print('Avviso non inviato per', nome, '-', type(e).__name__)
+    return errori
+
+
 if __name__ == '__main__':
     if not os.getenv('NTFY_TOPIC', '').strip():
         sys.exit('Manca il Secret NTFY_TOPIC')
     with open('dati.json', encoding='utf-8') as f:
-        dati = json.load(f)['stazioni']
+        tutto = json.load(f)
+    dati = tutto['stazioni']
     if os.getenv('PROVA') == 'true':
         righe = [f'{n}: {m(dati[i][-1][1])} ({"guardia " + m(s[0]) if s else "senza guardia ufficiale"})' for i, (n, s) in SOGLIE.items() if dati.get(i)]
         manda(f'{GRADINI[2]} · PROVA, non è un allarme', 'Ecco come si vede un avviso di guardia. Livelli veri adesso:\n' + '\n'.join(righe), 5)
@@ -155,7 +178,7 @@ if __name__ == '__main__':
             stato = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         stato = {}
-    errori = controlla(dati, stato)
+    errori = controlla(dati, stato) + controlla_slovenia(tutto.get('slovenia', {}), stato)
     with open('avvisi.json', 'w', encoding='utf-8') as f:
         json.dump(stato, f, indent=1)
     sys.exit(1 if errori else 0)
