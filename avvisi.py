@@ -9,10 +9,13 @@ PAGINA = 'https://manu-bit-cdm.github.io/idrometri-jalmicco/'
 SOGLIE = {
     '203': ('Torre a Viscone', [2.40, 3.00, 3.50]),
     '141': ('Judrio a Prepotto', [2.00, 2.90]),
+    '630': ('Judrio a Medea', []),   # nessuna soglia ufficiale: solo il preavviso qui sotto
     '125': ('Judrio a Ponte di Versa', [3.00, 3.50, 4.00]),
     '67': ('Isonzo a Gradisca', [7.80, 8.30, 9.00]),
     '115': ('Isonzo a Pieris', [5.60, 6.30, 7.00]),
 }
+# preavviso fisso, in metri, dove manca la guardia ufficiale
+PREAVVISO = {'630': 2.00}
 # simboli e parole all'inizio del titolo, uno per gradino
 GRADINI = ['', "🟠 80% della guardia", '🔴🚨 GUARDIA', '🔴🔴🚨 1° PRESIDIO', '🔴🔴🔴🚨 2° PRESIDIO']
 ISTERESI = 0.10   # per scendere di gradino serve stare 10 cm sotto la soglia
@@ -38,9 +41,8 @@ def manda(titolo, testo, priorita, tag=None):
             time.sleep(3)
 
 
-def gradino(prima, a, b, soglie):
+def gradino(prima, a, b, passi):
     """Sale solo se due misure di fila superano la soglia, scende solo se due di fila sono sotto di 10 cm."""
-    passi = [soglie[0] * 0.8] + soglie
     su = sum(min(a, b) >= s for s in passi)
     giu = sum(max(a, b) >= s - ISTERESI for s in passi)
     return max(su, min(prima, giu))
@@ -55,14 +57,18 @@ def controlla(dati, stato):
             continue
         s = stato.setdefault(sid, {'gradino': 0, 'fino': punti[-2][0], 'fermo': False})
         t, v = punti[-1]
+        passi = [PREAVVISO.get(sid) or soglie[0] * 0.8] + soglie
         prima = g = alto = s['gradino']
         for (_, a), (tb, b) in zip(punti, punti[1:]):
             if tb > s['fino']:
-                g = gradino(g, a, b, soglie)
+                g = gradino(g, a, b, passi)
                 alto = max(alto, g)
         fermo = adesso - t > FERMO
         try:
-            if alto > prima:
+            if alto > prima and not soglie:
+                manda(f'🟠 LIVELLO ALTO · {nome}',
+                      f'{m(v)} alle {ora(t)}, ha superato {m(passi[0])}. Soglia indicativa, non ufficiale. Tieni d\'occhio anche Ponte di Versa, poco più a valle.', 4)
+            elif alto > prima:
                 dopo = f'Prossima soglia: {m(soglie[alto - 1])}. ' if alto <= len(soglie) and v < soglie[alto - 1] else ''
                 manda(f'{GRADINI[alto]} · {nome}',
                       f'{m(v)} alle {ora(t)}. Guardia: {m(soglie[0])}. {dopo}Segui gli avvisi della Protezione Civile.',
@@ -95,7 +101,7 @@ if __name__ == '__main__':
     with open('dati.json', encoding='utf-8') as f:
         dati = json.load(f)['stazioni']
     if os.getenv('PROVA') == 'true':
-        righe = [f'{n}: {m(dati[i][-1][1])} (guardia {m(s[0])})' for i, (n, s) in SOGLIE.items() if dati.get(i)]
+        righe = [f'{n}: {m(dati[i][-1][1])} ({"guardia " + m(s[0]) if s else "senza guardia ufficiale"})' for i, (n, s) in SOGLIE.items() if dati.get(i)]
         manda(f'{GRADINI[2]} · PROVA, non è un allarme', 'Ecco come si vede un avviso di guardia. Livelli veri adesso:\n' + '\n'.join(righe), 5)
     try:
         with open('avvisi.json', encoding='utf-8') as f:
