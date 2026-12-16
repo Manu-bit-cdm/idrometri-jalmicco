@@ -1,32 +1,50 @@
 {
  "203": {
   "gradino": 0,
-  "fino": 29956920,
-  "fermo": false
+  "fino": 29956965,
+  "fermo": false,
+  "salita": 0
  },
  "141": {
   "gradino": 0,
-  "fino": 29956920,
-  "fermo": false
+  "fino": 29956965,
+  "fermo": false,
+  "salita": 0
  },
  "125": {
   "gradino": 0,
-  "fino": 29956920,
-  "fermo": false
+  "fino": 29956965,
+  "fermo": false,
+  "salita": 0
  },
  "67": {
   "gradino": 0,
-  "fino": 29956920,
-  "fermo": false
+  "fino": 29956965,
+  "fermo": false,
+  "salita": 0
  },
  "115": {
   "gradino": 0,
-  "fino": 29956920,
-  "fermo": false
+  "fino": 29956965,
+  "fermo": false,
+  "salita": 0
  },
  "630": {
   "gradino": 0,
+  "fino": 29956965,
+  "fermo": false,
+  "salita": 0
+ },
+ "631": {
+  "gradino": 0,
   "fino": 29956920,
-  "fermo": false
+  "fermo": false,
+  "salita": 0
+ },
+ "88": {
+  "gradino": 0,
+  "fino": 29956965,
+  "fermo": false,
+  "salita": 0
  }
 }
