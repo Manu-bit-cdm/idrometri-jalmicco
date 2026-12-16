@@ -13,7 +13,8 @@ SOGLIE = {
     '67': ('Isonzo a Gradisca', [7.80, 8.30, 9.00]),
     '115': ('Isonzo a Pieris', [5.60, 6.30, 7.00]),
 }
-GRADINI = ['', "all'80% della guardia", 'in guardia', 'al 1° presidio', 'al 2° presidio']
+# simboli e parole all'inizio del titolo, uno per gradino
+GRADINI = ['', "🟠 80% della guardia", '🔴🚨 GUARDIA', '🔴🔴🚨 1° PRESIDIO', '🔴🔴🔴🚨 2° PRESIDIO']
 ISTERESI = 0.10   # per scendere di gradino serve stare 10 cm sotto la soglia
 FERMO = 120       # minuti senza letture prima di avvisare
 
@@ -22,9 +23,9 @@ ora = lambda t: datetime.fromtimestamp(t * 60, ZoneInfo('Europe/Rome')).strftime
 m = lambda v: f'{v:.2f}'.replace('.', ',') + ' m'
 
 
-def manda(titolo, testo, priorita, tag):
+def manda(titolo, testo, priorita, tag=None):
     corpo = {'topic': os.environ['NTFY_TOPIC'].strip(), 'title': titolo, 'message': testo,
-             'priority': priorita, 'tags': [tag], 'click': PAGINA}
+             'priority': priorita, 'tags': [tag] if tag else [], 'click': PAGINA}
     req = urllib.request.Request(SERVER, json.dumps(corpo).encode(), {'Content-Type': 'application/json'})
     for prova in range(3):
         try:
@@ -63,9 +64,9 @@ def controlla(dati, stato):
         try:
             if alto > prima:
                 dopo = f'Prossima soglia: {m(soglie[alto - 1])}. ' if alto <= len(soglie) and v < soglie[alto - 1] else ''
-                manda(f'{nome} {GRADINI[alto]}',
+                manda(f'{GRADINI[alto]} · {nome}',
                       f'{m(v)} alle {ora(t)}. Guardia: {m(soglie[0])}. {dopo}Segui gli avvisi della Protezione Civile.',
-                      5 if alto >= 2 else 4, 'rotating_light' if alto >= 2 else 'warning')
+                      5 if alto >= 2 else 4)
             if alto >= 2 > g:
                 manda(f'{nome} sotto la guardia', f'{m(v)} alle {ora(t)}. Guardia: {m(soglie[0])}.', 3, 'white_check_mark')
             stato[sid] = {'gradino': g, 'fino': t, 'fermo': s['fermo']}
@@ -95,7 +96,7 @@ if __name__ == '__main__':
         dati = json.load(f)['stazioni']
     if os.getenv('PROVA') == 'true':
         righe = [f'{n}: {m(dati[i][-1][1])} (guardia {m(s[0])})' for i, (n, s) in SOGLIE.items() if dati.get(i)]
-        manda('Prova avvisi idrometri', 'Funziona! Livelli attuali:\n' + '\n'.join(righe), 4, 'droplet')
+        manda(f'{GRADINI[2]} · PROVA, non è un allarme', 'Ecco come si vede un avviso di guardia. Livelli veri adesso:\n' + '\n'.join(righe), 5)
     try:
         with open('avvisi.json', encoding='utf-8') as f:
             stato = json.load(f)
