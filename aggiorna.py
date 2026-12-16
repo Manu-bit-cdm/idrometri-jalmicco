@@ -3,16 +3,17 @@ import json, os, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 BASE = os.getenv('IDRO_BASE', 'https://monitor.protezionecivile.fvg.it/api')
-STAZIONI = [203, 141, 630, 125, 67, 115]
+STAZIONI = [203, 141, 631, 630, 125, 88, 67, 115]
+PLUVIOMETRI = [610, 36, 517, 189, 48, 594]   # sensori 53 = ultima ora, 57 = ultime 24 ore
 ora = datetime.now(timezone.utc)
 q = urllib.parse.urlencode({
     'from': (ora - timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S'),
     'to': (ora + timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S'),
     'last': 10000, 'offset': 0}, quote_via=urllib.parse.quote)
 
-def scarica(sid):
+def scarica(sid, sensore=24, q=q):
     req = urllib.request.Request(
-        f'{BASE}/stations/{sid}/sensors/24/measures?{q}',
+        f'{BASE}/stations/{sid}/sensors/{sensore}/measures?{q}',
         headers={'Accept': 'application/json', 'User-Agent': 'idrometri-jalmicco'})
     for prova in range(3):
         try:
@@ -34,9 +35,10 @@ def scarica(sid):
 
 try:
     with open('dati.json', encoding='utf-8') as f:
-        stazioni = json.load(f).get('stazioni', {})
+        vecchio = json.load(f)
+        stazioni, pioggia = vecchio.get('stazioni', {}), vecchio.get('pioggia', {})
 except (FileNotFoundError, json.JSONDecodeError):
-    stazioni = {}
+    stazioni, pioggia = {}, {}
 
 riuscite = 0
 for sid in STAZIONI:
@@ -48,8 +50,19 @@ for sid in STAZIONI:
         print(sid, len(punti), 'letture')
     except Exception as e:
         print('Stazione', sid, 'non scaricata, tengo i dati precedenti:', e)
+q1 = urllib.parse.urlencode({
+    'from': (ora - timedelta(hours=3)).strftime('%Y-%m-%d %H:%M:%S'),
+    'to': (ora + timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S'),
+    'last': 100, 'offset': 0}, quote_via=urllib.parse.quote)
+for sid in PLUVIOMETRI:
+    try:
+        uno, giorno = scarica(sid, 53, q1), scarica(sid, 57, q1)
+        if uno and giorno:
+            pioggia[str(sid)] = [giorno[-1][0], uno[-1][1], giorno[-1][1]]   # [minuti, mm in 1 ora, mm in 24 ore]
+    except Exception as e:
+        print('Pluviometro', sid, 'non scaricato:', type(e).__name__)
 if not riuscite:
     raise SystemExit('Nessuna stazione raggiunta')
 with open('dati.json', 'w', encoding='utf-8') as f:
-    json.dump({'scaricato': ora.isoformat(timespec='seconds'), 'stazioni': stazioni},
+    json.dump({'scaricato': ora.isoformat(timespec='seconds'), 'stazioni': stazioni, 'pioggia': pioggia},
               f, separators=(',', ':'))

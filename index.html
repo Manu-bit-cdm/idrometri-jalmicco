@@ -53,6 +53,17 @@ h3{font-size:1.4rem;font-weight:600;line-height:1.2}
 .graf svg{display:block;width:100%;touch-action:pan-y}
 .graf text{font-size:11.5px;fill:var(--ink)}
 .tip{position:absolute;top:0;background:var(--ink);color:#fff;border-radius:8px;padding:4px 8px;font-size:.78rem;white-space:nowrap;pointer-events:none}
+.bacino{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px;font-size:.88rem;color:var(--mut)}
+.bacino table{width:100%;border-collapse:collapse}
+.bacino th{font-weight:400;text-align:right;padding:2px 0 4px}.bacino td{text-align:right;color:var(--txt);padding:3px 0;font-variant-numeric:tabular-nums}
+.bacino th:first-child,.bacino td:first-child{text-align:left}
+.prev{margin-top:8px;color:var(--txt);line-height:1.4}
+.bacino summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.bacino summary::-webkit-details-marker{display:none}
+.bacino details p{line-height:1.5;margin:8px 0 4px}
+.corsa{display:flex;flex-direction:column;border-left:2px solid var(--normale);margin:4px 0 10px 4px;padding-left:14px}
+.corsa .luogo{color:var(--txt);font-weight:600}.corsa .ore{padding:5px 0}
+.nov{opacity:.85}
 .avviso{border:1px solid var(--guardia);border-radius:12px;padding:12px 14px;font-size:.88rem;line-height:1.5;margin-top:12px}
 @media(max-width:520px){header{row-gap:4px}h1{width:100%}.status{margin-left:0}}
 [hidden]{display:none!important}
@@ -69,24 +80,38 @@ footer p+p{margin-top:8px}
   <div id="bacini"></div>
   <footer>
     <p>Il livello è riferito allo zero del singolo idrometro, non è la profondità dell’acqua: può essere negativo e non si confronta tra stazioni diverse.</p>
-    <p>Soglie di Viscone, Versa e Pieris dalla tabella regionale del servizio di piena, di Gradisca da un documento della Protezione Civile del 2014, di Prepotto da un bollettino del 2024. Quella di Medea è solo una stima. Potrebbero essere cambiate. Dati non validati: per le allerte valgono solo i canali ufficiali.</p>
-    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
+    <p>Soglie di Viscone, Versa, Mariano e Pieris dalla tabella regionale del servizio di piena, di Gradisca da un documento della Protezione Civile del 2014, di Prepotto da un bollettino del 2024. Quella di Medea è solo una stima. Potrebbero essere cambiate. Dati non validati: per le allerte valgono solo i canali ufficiali.</p>
+    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; pioggia prevista <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
   </footer>
 </main>
 <script>
 /* soglie = [guardia, 1° presidio, 2° presidio] in metri; basta anche la sola guardia.
    stima:true = guardia non ufficiale, ricavata dal confronto con Ponte di Versa: la linea si ferma all'arancio */
-const BACINI=['Torre','Judrio e Versa','Isonzo'];
+/* pioggia = pluviometri; monte = punto della previsione; corsa = ore medie tra i colmi, piene da ottobre 2025 */
+const BACINI=[
+ {nome:'Torre',pioggia:[[610,'Vedronza'],[36,'Cividale'],[517,'Palmanova']],monte:[46.26,13.26],
+  corsa:['Cerneglons','circa 2 ore','Viscone','2 ore e mezza','Villesse']},
+ {nome:'Judrio e Versa',pioggia:[[189,'Tribil Inferiore'],[48,'Cormons']],monte:[46.10,13.57],
+  corsa:['Prepotto','un’ora e mezza','Visinale','un’ora e un quarto','Medea','meno di un’ora','Ponte di Versa','2 ore e mezza','Villesse'],
+  nov:'Il 17 novembre 2025 il colmo è passato alle 5:00 a Prepotto, alle 8:15 a Ponte di Versa e alle 11:00 a Villesse.'},
+ {nome:'Isonzo',pioggia:[[594,'Gorizia']],monte:[46.20,13.72],
+  corsa:['Gorizia','2 ore','Gradisca','2 ore','Pieris'],
+  nov:'Il 17 novembre 2025 il colmo è passato alle 6:00 a Gorizia, alle 9:00 a Gradisca e alle 13:00 a Pieris.'}
+];
 const STAZIONI=[
- {id:203,nome:'Viscone', fiume:'Torrente Torre', bacino:0,soglie:[2.40,3.00,3.50]},
- {id:141,nome:'Prepotto',fiume:'Torrente Judrio',bacino:1,soglie:[2.00,2.90]},
+ {id:203,nome:'Viscone', fiume:'Torrente Torre', bacino:0,soglie:[2.40,3.00,3.50],nov25:1.98},
+ {id:141,nome:'Prepotto',fiume:'Torrente Judrio',bacino:1,soglie:[2.00,2.90],nov25:4.22},
+ {id:631,nome:'Visinale',fiume:'Torrente Judrio, ponte Brazzano–Corno',bacino:1},
  {id:630,nome:'Medea',   fiume:'Torrente Judrio',bacino:1,soglie:[3.50],stima:true},
- {id:125,nome:'Versa',   fiume:'Torrente Judrio, Ponte di Versa',bacino:1,soglie:[3.00,3.50,4.00]},
- {id:67, nome:'Gradisca',fiume:'Fiume Isonzo',   bacino:2,soglie:[7.80,8.30,9.00]},
- {id:115,nome:'Pieris',  fiume:'Fiume Isonzo',   bacino:2,soglie:[5.60,6.30,7.00]}
+ {id:125,nome:'Versa',   fiume:'Torrente Judrio, Ponte di Versa',bacino:1,soglie:[3.00,3.50,4.00],nov25:3.41},
+ {id:88, nome:'Mariano', fiume:'Torrente Versa', bacino:1,soglie:[1.80,3.00,4.00],nov25:3.44},
+ {id:67, nome:'Gradisca',fiume:'Fiume Isonzo',   bacino:2,soglie:[7.80,8.30,9.00],nov25:7.68},
+ {id:115,nome:'Pieris',  fiume:'Fiume Isonzo',   bacino:2,soglie:[5.60,6.30,7.00],nov25:6.12}
 ];
 const API='https://monitor.protezionecivile.fvg.it/api';
 const OGNI=5*60e3, TZ='Europe/Rome';
+const piove={};              // id pluviometro -> [minuti epoch, mm in 1 ora, mm in 24 ore]
+let previsto=null,previstoAlle=0; // una voce per bacino: {mm, t dell'ora più piovosa}
 const dati={};              // id -> [[minuti epoch, metri], ...]
 let ore=72, diretta=null;   // diretta: null = da provare, true/false = esito
 try{ore=+localStorage.getItem('idro-ore')||72}catch(e){}
@@ -118,7 +143,8 @@ async function daArchivio(){
   const vie=[];
   if(u&&repo)vie.push(`https://raw.githubusercontent.com/${u[1]}/${repo}/HEAD/dati.json`);
   vie.push('dati.json');
-  for(const v of vie){try{const j=await leggi(v);for(const id in j.stazioni)unisci(id,j.stazioni[id]);return true}catch(e){}}
+  for(const v of vie){try{const j=await leggi(v);for(const id in j.stazioni)unisci(id,j.stazioni[id]);
+    for(const id in j.pioggia||{})if(!piove[id]||piove[id][0]<j.pioggia[id][0])piove[id]=j.pioggia[id];return true}catch(e){}}
   return false;
 }
 async function daApi(){
@@ -133,6 +159,18 @@ async function daApi(){
   // Se il browser non può leggere l'API, lo scopro con la prima stazione e non insisto.
   try{await uno(STAZIONI[0]);diretta=true}catch(e){if(diretta===null)diretta=false;return}
   await Promise.allSettled(STAZIONI.slice(1).map(uno));
+  await Promise.allSettled(BACINI.flatMap(b=>b.pioggia).map(async ([id])=>{
+    const ult=async sen=>{const j=await leggi(`${API}/stations/${id}/sensors/${sen}/measures?from=${iso(new Date(Date.now()-108e5))}&to=${iso(new Date(Date.now()+864e5))}&last=100&offset=0`);
+      const m=(j.measures||[]).filter(x=>x.value!=null).map(x=>[Date.parse(x.dt.replace(' ','T')+'Z')/60e3,+x.value]).sort((a,b)=>a[0]-b[0]);return m[m.length-1]};
+    const [a,b]=await Promise.all([ult(53),ult(57)]);if(a&&b)piove[id]=[b[0],a[1],b[1]];
+  }));
+}
+async function daMeteo(){
+  if(Date.now()-previstoAlle<18e5)return;
+  try{const p=k=>BACINI.map(b=>b.monte[k]).join(',');
+    const j=await leggi(`https://api.open-meteo.com/v1/forecast?latitude=${p(0)}&longitude=${p(1)}&hourly=precipitation&forecast_hours=24&timezone=UTC`);
+    previsto=j.map(x=>{const v=x.hourly.precipitation.map(n=>+n||0),mx=Math.max(...v);
+      return {mm:v.reduce((a,b)=>a+b,0),mx,t:Date.parse(x.hourly.time[v.indexOf(mx)]+'Z')/60e3}});previstoAlle=Date.now()}catch(e){}
 }
 
 /* ---------- calcoli ---------- */
@@ -197,6 +235,7 @@ function scheda(st){
     i.style.width=Math.max(0,e.v)/max*100+'%';i.style.background=colore(st,e.v);b.append(i);
     st.soglie.forEach(x=>{if(x<max*.99){const k=h('b');k.style.left=x/max*100+'%';b.append(k)}});c.append(b);
   }else{const f=tendenza(e);c.append(h('p','frase',f[0].toUpperCase()+f.slice(1)))}
+  if(st.nov25!=null)c.append(h('p','frase nov',`Alluvione del 17 novembre 2025: ${n2(st.nov25)} m`));
   if(st.stima)c.append(h('p','nota','Guardia stimata, non ufficiale: ricavata confrontando le piene del 2026 con Ponte di Versa.'));
   if(e.salti)c.append(h('p','nota','Misura instabile: nelle ultime 24 ore salta più volte di almeno 25 cm. Probabile disturbo del sensore.'));
   const on=aperte.has(st.id),p=h('div','piede'),bt=h('button','',on?'Chiudi il grafico':'Vedi il grafico');
@@ -223,6 +262,7 @@ function grafico(box,st){
   for(let t=Math.ceil(ini/60)*60;t<fine;t+=60){const hh=+fOra.format(dt(t)).slice(0,2);
     if(ore===24?hh%6:hh)continue;const X=x(t);linea(X,X,T,H-B);
     if(X-ultima>50&&X<W-44){g.append(s('text',{x:X+3,y:H-6},(ore===24?fOra:fGio).format(dt(t))));ultima=X}}
+  if(st.nov25>lo&&st.nov25<hi){linea(L,W-R,y(st.nov25),y(st.nov25),1);g.append(s('text',{x:W-R,y:y(st.nov25)-4,'text-anchor':'end'},'17 nov 2025'))}
   (st.soglie||[]).forEach((v,k)=>{if(v>lo&&v<hi){linea(L,W-R,y(v),y(v),1);g.append(s('text',{x:L+4,y:y(v)-4},st.stima?'guardia (stima)':NOMI[k]))}});
   g.append(s('path',{d:traccia(a,x,y),fill:'none',stroke:tinta(g,st,y),'stroke-width':2.4,'stroke-linejoin':'round'}));
   const pt=s('circle',{r:4}),metti=p=>{pt.setAttribute('fill',colore(st,p[1]));pt.setAttribute('cx',x(p[0]));pt.setAttribute('cy',y(p[1]))};
@@ -234,9 +274,26 @@ function grafico(box,st){
   g.addEventListener('pointerdown',mostra);g.addEventListener('pointermove',mostra);
   g.addEventListener('pointerleave',()=>{tip.hidden=true;metti(a[a.length-1])});
 }
+const mm=x=>x.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
+const apertiB=new Set();
+function riquadro(b,i){
+  const c=h('div','bacino'),t=h('table'),r=h('tr');
+  ['Pioggia caduta','1 ora','24 ore'].forEach(x=>r.append(h('th','',x)));t.append(r);
+  for(const [id,n] of b.pioggia){const p=piove[id],ok=p&&Date.now()/60e3-p[0]<180,q=h('tr');
+    q.append(h('td','',n),h('td','',ok?mm(p[1])+' mm':'—'),h('td','',ok?mm(p[2])+' mm':'—'));t.append(q)}
+  c.append(t);
+  const f=previsto&&previsto[i];
+  c.append(h('p','prev',!f?'Previsione a monte non disponibile':f.mm<.5?'Prossime 24 ore a monte: niente pioggia prevista':
+    `Prossime 24 ore a monte: ${Math.round(f.mm)} mm previsti, di più verso le ${fOra.format(dt(f.t))}`));
+  const d=h('details'),ol=h('div','corsa');d.append(h('summary','','Quanto impiega la piena'));
+  b.corsa.forEach((x,k)=>ol.append(h('span',k%2?'ore':'luogo',x)));d.append(ol);
+  if(b.nov)d.append(h('p','',b.nov));
+  d.append(h('p','','Tempi medi tra un colmo e l’altro nelle piene da ottobre 2025. Ogni piena può fare diversamente.'));
+  d.open=apertiB.has(i);d.ontoggle=()=>d.open?apertiB.add(i):apertiB.delete(i);c.append(d);return c;
+}
 function disegna(){
   $('#bacini').replaceChildren(...BACINI.flatMap((n,i)=>{const g=h('div','grid');
-    g.append(...STAZIONI.filter(x=>x.bacino===i).map(scheda));return [h('h2','',n),g]}));
+    g.append(...STAZIONI.filter(x=>x.bacino===i).map(scheda));return [h('h2','',n.nome),riquadro(n,i),g]}));
   document.querySelectorAll('.graf').forEach(g=>grafico(g,STAZIONI.find(x=>x.id===+g.dataset.id)));
   const t=Math.max(0,...STAZIONI.map(x=>{const a=dati[x.id];return a&&a.length?a[a.length-1][0]:0})),eta=Date.now()/60e3-t;
   $('#dot').className='dot '+(!t||eta>180?'err':eta<=90?'ok':'');
@@ -250,7 +307,7 @@ function disegna(){
 let occupato=false,ultimo=0;
 async function aggiorna(){
   if(occupato)return;occupato=true;
-  try{await daArchivio();disegna();await daApi();disegna();ultimo=Date.now()}finally{occupato=false}
+  try{await daArchivio();disegna();await Promise.all([daApi(),daMeteo()]);disegna();ultimo=Date.now()}finally{occupato=false}
 }
 setInterval(()=>{if(!document.hidden)aggiorna()},OGNI);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ultimo>60e3)aggiorna()});

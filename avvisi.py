@@ -9,13 +9,27 @@ PAGINA = 'https://manu-bit-cdm.github.io/idrometri-jalmicco/'
 SOGLIE = {
     '203': ('Torre a Viscone', [2.40, 3.00, 3.50]),
     '141': ('Judrio a Prepotto', [2.00, 2.90]),
+    '631': ('Judrio a Visinale', []),   # senza soglie ufficiali: solo salita rapida
     '630': ('Judrio a Medea', []),   # nessuna soglia ufficiale: solo il preavviso qui sotto
     '125': ('Judrio a Ponte di Versa', [3.00, 3.50, 4.00]),
+    '88': ('Torrente Versa a Mariano', [1.80, 3.00, 4.00]),
     '67': ('Isonzo a Gradisca', [7.80, 8.30, 9.00]),
     '115': ('Isonzo a Pieris', [5.60, 6.30, 7.00]),
 }
 # preavviso fisso, in metri, dove manca la guardia ufficiale
 PREAVVISO = {'630': 2.00}
+# salita rapida: almeno 50 cm in un'ora, confermata da due misure, con il livello sopra questo minimo in metri
+# (minimi tarati sui 14 mesi da ottobre 2025, per non scattare con le manovre delle dighe sull'Isonzo)
+SALITA = 0.50
+MINIMO = {'203': 1.0, '141': 0.6, '631': 2.2, '630': 0.8, '125': 0.0, '88': 1.0, '67': 5.8, '115': 2.5}
+# tempi medi tra i picchi nelle piene da ottobre 2025
+DOPO = {
+    '141': 'Di solito il colmo arriva a Medea dopo quasi 3 ore e a Versa dopo 3-4.',
+    '631': 'Di solito il colmo arriva a Medea dopo poco più di un\'ora e a Versa dopo circa 2.',
+    '630': 'Versa è a meno di un\'ora.',
+    '67': 'Di solito il colmo arriva a Pieris dopo circa 2 ore.',
+}
+PAUSA = 720       # minuti senza salite rapide prima di poter avvisare di nuovo
 # simboli e parole all'inizio del titolo, uno per gradino
 GRADINI = ['', "🟠 80% della guardia", '🔴🚨 GUARDIA', '🔴🔴🚨 1° PRESIDIO', '🔴🔴🔴🚨 2° PRESIDIO']
 ISTERESI = 0.10   # per scendere di gradino serve stare 10 cm sotto la soglia
@@ -48,6 +62,25 @@ def gradino(prima, a, b, passi):
     return max(su, min(prima, giu))
 
 
+def instabile(punti):
+    """Vero se nelle ultime 24 ore il sensore salta più volte, su e giù, di almeno 25 cm tra due misure."""
+    u = [v for t, v in punti if t > punti[-1][0] - 1440]
+    d = [b - a for a, b in zip(u, u[1:])]
+    return sum(x >= .25 for x in d) > 1 and sum(x <= -.25 for x in d) > 1
+
+
+def salita(punti, i, matto):
+    """Metri saliti nell'ultima ora al punto i, il minore tra due misure di fila; None se mancano dati.
+    Con il sensore instabile confronta il minimo delle ultime tre misure con il massimo di un'ora prima."""
+    v = dict(punti[max(0, i - 8):i + 1])
+    t = punti[i][0]
+    if matto:
+        ora_, prima_ = [v[x] for x in (t, t - 15, t - 30) if x in v], [v[x] for x in (t - 60, t - 75, t - 90) if x in v]
+        return min(ora_) - max(prima_) if len(ora_) == 3 and len(prima_) == 3 else None
+    if all(x in v for x in (t, t - 15, t - 60, t - 75)):
+        return min(v[t] - v[t - 60], v[t - 15] - v[t - 75])
+
+
 def controlla(dati, stato):
     errori = 0
     fermi, ripresi = [], []
@@ -57,11 +90,21 @@ def controlla(dati, stato):
             continue
         s = stato.setdefault(sid, {'gradino': 0, 'fino': punti[-2][0], 'fermo': False})
         t, v = punti[-1]
-        passi = [PREAVVISO.get(sid) or soglie[0] * 0.8] + soglie
+        passi = [PREAVVISO.get(sid) or soglie[0] * 0.8] + soglie if soglie or sid in PREAVVISO else []
+        matto = instabile(punti)
+        rapida, ultima = None, s.get('salita', 0)
+        for i, (tb, b) in enumerate(punti):
+            su = salita(punti, i, matto) if tb > s['fino'] and b >= MINIMO[sid] else None
+            if su is not None and su >= SALITA:
+                if tb - ultima > PAUSA:
+                    rapida = su
+                ultima = tb
         prima = g = alto = s['gradino']
-        for (_, a), (tb, b) in zip(punti, punti[1:]):
-            if tb > s['fino']:
-                g = gradino(g, a, b, passi)
+        n = 4 if matto else 2   # misure di fila richieste
+        for i in range(n - 1, len(punti)):
+            if punti[i][0] > s['fino']:
+                w = [v_ for _, v_ in punti[i - n + 1:i + 1]]
+                g = gradino(g, min(w), max(w), passi)
                 alto = max(alto, g)
         fermo = adesso - t > FERMO
         try:
@@ -73,9 +116,13 @@ def controlla(dati, stato):
                 manda(f'{GRADINI[alto]} · {nome}',
                       f'{m(v)} alle {ora(t)}. Guardia: {m(soglie[0])}. {dopo}Segui gli avvisi della Protezione Civile.',
                       5 if alto >= 2 else 4)
+            if rapida:
+                manda(f'🌊⬆️ SALE IN FRETTA · {nome}',
+                      f'+{m(rapida)} in un\'ora, ora {m(v)} (alle {ora(t)}).' + (f' Guardia: {m(soglie[0])}.' if soglie else ' Soglie ufficiali non disponibili.')
+                      + (f' {DOPO[sid]}' if sid in DOPO else ''), 4)
             if alto >= 2 > g:
                 manda(f'{nome} sotto la guardia', f'{m(v)} alle {ora(t)}. Guardia: {m(soglie[0])}.', 3, 'white_check_mark')
-            stato[sid] = {'gradino': g, 'fino': t, 'fermo': s['fermo']}
+            stato[sid] = {'gradino': g, 'fino': t, 'fermo': s['fermo'], 'salita': ultima}
         except Exception as e:   # stato non aggiornato: riprova al prossimo giro
             errori += 1
             print('Avviso non inviato per', nome, '-', type(e).__name__)
