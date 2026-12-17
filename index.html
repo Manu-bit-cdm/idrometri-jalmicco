@@ -84,7 +84,7 @@ footer p+p{margin-top:8px}
   <footer>
     <p>Il livello è riferito allo zero del singolo idrometro, non è la profondità dell’acqua: può essere negativo e non si confronta tra stazioni diverse.</p>
     <p>Soglie di Viscone, Versa, Mariano e Pieris dalla tabella regionale del servizio di piena, di Gradisca da un documento della Protezione Civile del 2014, di Prepotto da un bollettino del 2024. Quella di Medea è solo una stima. Potrebbero essere cambiate. Dati non validati: per le allerte valgono solo i canali ufficiali.</p>
-    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; Slovenia: <a href="https://www.arso.gov.si/">ARSO</a>; pioggia prevista e umidità del terreno <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
+    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; pioggia a Jalmicco: stazione Davis di Manu; Slovenia: <a href="https://www.arso.gov.si/">ARSO</a>; pioggia prevista e umidità del terreno <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
   </footer>
 </main>
 <script>
@@ -104,7 +104,7 @@ const BACINI=[
   slovenia:[['8080','Isonzo a Caporetto'],['8180','Isonzo a Salcano'],['8565','Vipacco ad Aidussina'],['8601','Vipacco a Merna']],
   corsa:['Gorizia','2 ore','Gradisca','2 ore','Pieris'],
   nov:'Il 17 novembre 2025 il colmo è passato alle 6:00 a Gorizia, alle 9:00 a Gradisca e alle 13:00 a Pieris.'},
- {nome:'Scolmatore di Jalmicco',lunga:true,pioggia:[[517,'Palmanova'],[216,'Lauzacco'],[111,'Pavia di Udine']],monte:[45.95,13.32],zona:'in zona',
+ {nome:'Scolmatore di Jalmicco',lunga:true,pioggia:[['casa','Jalmicco'],[517,'Palmanova'],[216,'Lauzacco'],[111,'Pavia di Udine']],monte:[45.95,13.32],zona:'in zona',
   suolo:{dove:'tra Merlana e Mereto',punto:[45.95,13.32],q:[.14,.176,.2,.219,.24,.257,.279,.299,.318,.332,.345,.355,.362,.37,.376,.382,.389,.396,.404,.414,.438]},
   note:['Nella notte dell’alluvione del 17 novembre 2025 a Palmanova caddero 185 mm in 12 ore, 61 a Pavia di Udine e 49 a Lauzacco.','Livello del canale: il Consorzio di Bonifica non lo pubblica ancora.']}
 ];
@@ -179,6 +179,14 @@ async function daApi(){
       const m=(j.measures||[]).filter(x=>x.value!=null).map(x=>[Date.parse(x.dt.replace(' ','T')+'Z')/60e3,+x.value]).sort((a,b)=>a[0]-b[0]);return m[m.length-1]};
     const [a,b,c,e]=await Promise.all([53,57,...(lunga?[55,56]:[])].map(ult));if(a&&b&&(!lunga||c&&e))piove[id]=[b[0],a[1],b[1],...(lunga?[c[1],e[1]]:[])];
   }));
+}
+// Davis di Jalmicco (ThingSpeak, sola lettura): il campo 2 è la pioggia da mezzanotte, la trasformo in somme mobili
+const CASA='https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=1450&timescale=10';
+async function daCasa(){
+  try{const j=await leggi(CASA),a=j.feeds.filter(f=>f.field2!=null&&f.field2!=='').map(f=>[Date.parse(f.created_at)/60e3,+f.field2]).filter(x=>x.every(Number.isFinite));
+    if(a.length<2)return;const t=a[a.length-1][0];
+    const somma=m=>a.reduce((s,x,i)=>i&&x[0]>t-m?s+(x[1]>=a[i-1][1]?x[1]-a[i-1][1]:x[1]):s,0);
+    piove.casa=[t,somma(60),somma(1440),somma(360),somma(720)]}catch(e){}
 }
 async function daSlovenia(){
   try{const c=new AbortController(),to=setTimeout(()=>c.abort(),12000);
@@ -355,7 +363,7 @@ function disegna(){
 let occupato=false,ultimo=0;
 async function aggiorna(){
   if(occupato)return;occupato=true;
-  try{await daArchivio();disegna();await Promise.all([daApi(),daMeteo(),daSlovenia()]);disegna();ultimo=Date.now()}finally{occupato=false}
+  try{await daArchivio();disegna();await Promise.all([daApi(),daMeteo(),daSlovenia(),daCasa()]);disegna();ultimo=Date.now()}finally{occupato=false}
 }
 setInterval(()=>{if(!document.hidden)aggiorna()},OGNI);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ultimo>60e3)aggiorna()});

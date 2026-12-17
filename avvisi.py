@@ -37,7 +37,7 @@ GRADINI = ['', "🟠 80% della guardia", '🔴🚨 GUARDIA', '🔴🔴🚨 1° P
 # portate in Slovenia: le tre soglie di piena ufficiali arrivano con i dati di ARSO
 SLOVENIA = {'8080': 'Isonzo a Caporetto', '8180': 'Isonzo a Salcano', '8565': 'Vipacco ad Aidussina', '8601': 'Vipacco a Merna'}
 # pioggia attorno allo scolmatore di Jalmicco: soglie tarate sui 14 mesi da ottobre 2025
-SCOLMATORE = {'517': 'Palmanova', '216': 'Lauzacco', '111': 'Pavia di Udine'}
+SCOLMATORE = {'casa': 'Jalmicco', '517': 'Palmanova', '216': 'Lauzacco', '111': 'Pavia di Udine'}
 MM6, MM12 = 50, 80
 ISTERESI = 0.10   # per scendere di gradino serve stare 10 cm sotto la soglia
 FERMO = 120       # minuti senza letture prima di avvisare
