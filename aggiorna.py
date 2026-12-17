@@ -5,7 +5,8 @@ from datetime import datetime, timedelta, timezone
 
 BASE = os.getenv('IDRO_BASE', 'https://monitor.protezionecivile.fvg.it/api')
 STAZIONI = [203, 35, 141, 631, 630, 125, 88, 67, 115]
-PLUVIOMETRI = [221, 193, 515, 610, 36, 517, 189, 141, 48, 594]   # sensori 53 = ultima ora, 57 = ultime 24 ore
+PLUVIOMETRI = [221, 193, 515, 610, 36, 189, 141, 48, 594, 517, 217, 216, 111]
+SCOLMATORE = [517, 217, 216, 111]   # qui servono anche i sensori 55 = 6 ore e 56 = 12 ore   # sensori 53 = ultima ora, 57 = ultime 24 ore
 # Slovenia (ARSO): portate e soglie dei fiumi, pioggia delle ultime 48 ore
 ARSO_FIUMI = os.getenv('ARSO_FIUMI', 'https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml')
 ARSO_PIOGGIA = os.getenv('ARSO_PIOGGIA', 'https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_{}_history.html')
@@ -65,7 +66,10 @@ for sid in PLUVIOMETRI:
     try:
         uno, giorno = scarica(sid, 53, q1), scarica(sid, 57, q1)
         if uno and giorno:
-            pioggia[str(sid)] = [giorno[-1][0], uno[-1][1], giorno[-1][1]]   # [minuti, mm in 1 ora, mm in 24 ore]
+            riga = [giorno[-1][0], uno[-1][1], giorno[-1][1]]   # [minuti, mm in 1 ora, mm in 24 ore]
+            if sid in SCOLMATORE:
+                riga += [scarica(sid, 55, q1)[-1][1], scarica(sid, 56, q1)[-1][1]]
+            pioggia[str(sid)] = riga
     except Exception as e:
         print('Pluviometro', sid, 'non scaricato:', type(e).__name__)
 def pagina(url):

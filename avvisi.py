@@ -36,6 +36,9 @@ PAUSA = 720       # minuti senza salite rapide prima di poter avvisare di nuovo
 GRADINI = ['', "🟠 80% della guardia", '🔴🚨 GUARDIA', '🔴🔴🚨 1° PRESIDIO', '🔴🔴🔴🚨 2° PRESIDIO']
 # portate in Slovenia: le tre soglie di piena ufficiali arrivano con i dati di ARSO
 SLOVENIA = {'8080': 'Isonzo a Caporetto', '8180': 'Isonzo a Salcano', '8565': 'Vipacco ad Aidussina', '8601': 'Vipacco a Merna'}
+# pioggia attorno allo scolmatore di Jalmicco: soglie tarate sui 14 mesi da ottobre 2025
+SCOLMATORE = {'517': 'Palmanova', '217': 'Bicinicco', '216': 'Lauzacco', '111': 'Pavia di Udine'}
+MM6, MM12 = 50, 80
 ISTERESI = 0.10   # per scendere di gradino serve stare 10 cm sotto la soglia
 FERMO = 120       # minuti senza letture prima di avvisare
 
@@ -166,6 +169,31 @@ def controlla_slovenia(fiumi, stato):
     return errori
 
 
+def controlla_pioggia(pioggia, stato):
+    """1: almeno 50 mm in 6 ore in un punto. 2: almeno 80 mm in 12 ore. Torna a zero quando smette davvero."""
+    letti = [(n, pioggia[s]) for s, n in SCOLMATORE.items() if len(pioggia.get(s, [])) == 5 and adesso - pioggia[s][0] <= FERMO]
+    if not letti:
+        return 0
+    n6, p6 = max(letti, key=lambda x: x[1][3])
+    n12, p12 = max(letti, key=lambda x: x[1][4])
+    prima = stato.get('scolmatore', 0)
+    g = 2 if p12[4] >= MM12 else 1 if p6[3] >= MM6 else 0
+    g = max(g, prima) if p6[3] >= 30 or p12[4] >= 50 else g
+    try:
+        if g > prima:
+            if g == 2:
+                manda('🔴🚨 PIOGGIA ECCEZIONALE · scolmatore di Jalmicco',
+                      f'{n12}: {p12[4]:.0f} mm in 12 ore (alle {ora(p12[0])}). Nella notte del 17 novembre 2025 furono 185. Possibili allagamenti: segui la Protezione Civile.', 5)
+            else:
+                manda('🟠 PIOGGIA FORTE · scolmatore di Jalmicco',
+                      f'{n6}: {p6[3]:.0f} mm in 6 ore (alle {ora(p6[0])}). Il livello del canale non è pubblico: tieni d\'occhio la zona.', 4)
+        stato['scolmatore'] = g
+    except Exception as e:
+        print('Avviso pioggia non inviato -', type(e).__name__)
+        return 1
+    return 0
+
+
 if __name__ == '__main__':
     if not os.getenv('NTFY_TOPIC', '').strip():
         sys.exit('Manca il Secret NTFY_TOPIC')
@@ -180,7 +208,8 @@ if __name__ == '__main__':
             stato = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         stato = {}
-    errori = controlla(dati, stato) + controlla_slovenia(tutto.get('slovenia', {}), stato)
+    errori = controlla(dati, stato) + controlla_slovenia(tutto.get('slovenia', {}), stato) \
+        + controlla_pioggia(tutto.get('pioggia', {}), stato)
     with open('avvisi.json', 'w', encoding='utf-8') as f:
         json.dump(stato, f, indent=1)
     sys.exit(1 if errori else 0)
