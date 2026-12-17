@@ -8,6 +8,7 @@ PAGINA = 'https://manu-bit-cdm.github.io/idrometri-jalmicco/'
 # guardia, 1° presidio, 2° presidio in metri: le stesse soglie di index.html
 SOGLIE = {
     '203': ('Torre a Viscone', [2.40, 3.00, 3.50]),
+    '35': ('Natisone a Cividale', []),   # senza soglie ufficiali: solo salita rapida
     '141': ('Judrio a Prepotto', [2.00, 2.90]),
     '631': ('Judrio a Visinale', []),   # senza soglie ufficiali: solo salita rapida
     '630': ('Judrio a Medea', []),   # nessuna soglia ufficiale: solo il preavviso qui sotto
@@ -21,9 +22,10 @@ PREAVVISO = {'630': 2.00}
 # salita rapida: almeno 50 cm in un'ora, confermata da due misure, con il livello sopra questo minimo in metri
 # (minimi tarati sui 14 mesi da ottobre 2025, per non scattare con le manovre delle dighe sull'Isonzo)
 SALITA = 0.50
-MINIMO = {'203': 1.0, '141': 0.6, '631': 2.2, '630': 0.8, '125': 0.0, '88': 1.0, '67': 5.8, '115': 2.5}
+MINIMO = {'203': 1.0, '35': 0.9, '141': 0.6, '631': 2.2, '630': 0.8, '125': 0.0, '88': 1.0, '67': 5.8, '115': 2.5}
 # tempi medi tra i picchi nelle piene da ottobre 2025
 DOPO = {
+    '35': 'Di solito il colmo arriva a Viscone dopo circa 3 ore.',
     '141': 'Di solito il colmo arriva a Medea dopo quasi 3 ore e a Versa dopo 3-4.',
     '631': 'Di solito il colmo arriva a Medea dopo poco più di un\'ora e a Versa dopo circa 2.',
     '630': 'Versa è a meno di un\'ora.',
