@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 BASE = os.getenv('IDRO_BASE', 'https://monitor.protezionecivile.fvg.it/api')
 STAZIONI = [203, 141, 631, 630, 125, 88, 67, 115]
-PLUVIOMETRI = [221, 193, 610, 36, 517, 189, 141, 48, 594]   # sensori 53 = ultima ora, 57 = ultime 24 ore
+PLUVIOMETRI = [221, 193, 515, 610, 36, 517, 189, 141, 48, 594]   # sensori 53 = ultima ora, 57 = ultime 24 ore
 # Slovenia (ARSO): portate e soglie dei fiumi, pioggia delle ultime 48 ore
 ARSO_FIUMI = os.getenv('ARSO_FIUMI', 'https://www.arso.gov.si/xml/vode/hidro_podatki_zadnji.xml')
 ARSO_PIOGGIA = os.getenv('ARSO_PIOGGIA', 'https://meteo.arso.gov.si/uploads/probase/www/observ/surface/text/sl/observationAms_{}_history.html')
