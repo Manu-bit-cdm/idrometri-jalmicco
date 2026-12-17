@@ -58,6 +58,8 @@ h3{font-size:1.4rem;font-weight:600;line-height:1.2}
 .bacino th{font-weight:400;text-align:right;padding:2px 0 4px}.bacino td{text-align:right;color:var(--txt);padding:3px 0;font-variant-numeric:tabular-nums}
 .bacino th:first-child,.bacino td:first-child{text-align:left}
 .bacino .slo{margin-top:10px}.bacino td+td,.bacino th+th{padding-left:10px;white-space:nowrap}.bacino .su1 td{color:var(--presidio1);font-weight:600}.bacino .su2 td{color:var(--presidio2);font-weight:600}
+.umido{height:8px;border-radius:99px;background:var(--line);margin-top:6px;overflow:hidden}.umido i{display:block;height:100%;border-radius:99px;background:#6fb3e0}
+.pic{font-size:.8rem;margin-top:5px;line-height:1.4}
 .prev{margin-top:8px;color:var(--txt);line-height:1.4}
 .bacino summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 .bacino summary::-webkit-details-marker{display:none}
@@ -82,18 +84,21 @@ footer p+p{margin-top:8px}
   <footer>
     <p>Il livello è riferito allo zero del singolo idrometro, non è la profondità dell’acqua: può essere negativo e non si confronta tra stazioni diverse.</p>
     <p>Soglie di Viscone, Versa, Mariano e Pieris dalla tabella regionale del servizio di piena, di Gradisca da un documento della Protezione Civile del 2014, di Prepotto da un bollettino del 2024. Quella di Medea è solo una stima. Potrebbero essere cambiate. Dati non validati: per le allerte valgono solo i canali ufficiali.</p>
-    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; Slovenia: <a href="https://www.arso.gov.si/">ARSO</a>; pioggia prevista <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
+    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; Slovenia: <a href="https://www.arso.gov.si/">ARSO</a>; pioggia prevista e umidità del terreno <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
   </footer>
 </main>
 <script>
 /* soglie = [guardia, 1° presidio, 2° presidio] in metri; basta anche la sola guardia.
    stima:true = guardia non ufficiale, ricavata dal confronto con Ponte di Versa: la linea si ferma all'arancio */
+/* suolo.q = umidità 0-60 cm (m³/m³) dal 2017 a oggi nello stesso modello, un valore ogni 5 percentili */
 /* pioggia = pluviometri; monte = punto della previsione; corsa = ore medie tra i colmi, piene da ottobre 2025 */
 const BACINI=[
- {nome:'Torre-Natisone',pioggia:[[221,'Musi'],[610,'Vedronza'],[515,'Matajur (Malghe Mersino)'],[36,'Cividale'],[517,'Palmanova']],monte:[46.26,13.26],
+ {nome:'Torre-Natisone',suolo:{dove:'a Jalmicco',punto:[45.91,13.37],q:[.138,.18,.201,.22,.238,.259,.281,.3,.316,.332,.344,.355,.363,.369,.376,.382,.389,.396,.404,.414,.438]},
+  pioggia:[[221,'Musi'],[610,'Vedronza'],[515,'Matajur (Malghe Mersino)'],[36,'Cividale'],[517,'Palmanova']],monte:[46.26,13.26],
   corsa:['Cerneglons','circa 2 ore','Viscone','2 ore e mezza','Villesse'],
   nov:'Lungo il Natisone, il colmo passa da Cividale e arriva a Viscone dopo circa 3 ore.'},
- {nome:'Judrio e Versa',pioggia:[[189,'Tribil Inferiore'],[141,'Prepotto'],[48,'Cormons']],monte:[46.10,13.57],
+ {nome:'Judrio e Versa',suolo:{dove:'sulle colline dello Judrio',punto:[46.05,13.48],q:[.132,.224,.247,.277,.297,.313,.328,.341,.355,.364,.37,.377,.384,.388,.393,.397,.403,.408,.414,.42,.43]},
+  pioggia:[[189,'Tribil Inferiore'],[141,'Prepotto'],[48,'Cormons']],monte:[46.10,13.57],
   corsa:['Prepotto','un’ora e mezza','Visinale','un’ora e un quarto','Medea','meno di un’ora','Ponte di Versa','2 ore e mezza','Villesse'],
   nov:'Il 17 novembre 2025 il colmo è passato alle 5:00 a Prepotto, alle 8:15 a Ponte di Versa e alle 11:00 a Villesse.'},
  {nome:'Isonzo',pioggia:[['si_BOVEC','Plezzo (Bovec)'],[193,'Uccea'],['si_KRN','Krn, sopra Caporetto'],['si_AJDOV-INA_DOLENJE','Aidussina'],[594,'Gorizia']],monte:[46.20,13.72],
@@ -116,6 +121,7 @@ const API='https://monitor.protezionecivile.fvg.it/api';
 const OGNI=5*60e3, TZ='Europe/Rome';
 const piove={};              // id pluviometro -> [minuti epoch, mm in 1 ora, mm in 24 ore]
 const slo={};                // codice ARSO -> [minuti epoch, portata m³/s, tre soglie di piena]
+const terreno={};            // indice bacino -> percentuale di giorni più asciutti di adesso
 let previsto=null,previstoAlle=0; // una voce per bacino: {mm, t dell'ora più piovosa}
 const dati={};              // id -> [[minuti epoch, metri], ...]
 let ore=72, diretta=null;   // diretta: null = da provare, true/false = esito
@@ -181,8 +187,17 @@ async function daSlovenia(){
       if(a.every(Number.isFinite)&&(!slo[id]||slo[id][0]<=t))slo[id]=a}
   }catch(e){}
 }
+async function daSuolo(){
+  const con=BACINI.map((b,i)=>[b.suolo,i]).filter(x=>x[0]),p=k=>con.map(x=>x[0].punto[k]).join(',');
+  try{const V=['soil_moisture_0_to_7cm','soil_moisture_7_to_28cm','soil_moisture_28_to_100cm'];
+    const j=await leggi(`https://api.open-meteo.com/v1/forecast?latitude=${p(0)}&longitude=${p(1)}&hourly=${V}&models=ecmwf_ifs&forecast_hours=1&timezone=UTC`);
+    j.forEach((x,n)=>{const [a,b,c]=V.map(v=>x.hourly[v][0]);if(![a,b,c].every(Number.isFinite))return;
+      const v=(7*a+21*b+32*c)/60,[s0,i]=con[n],q=s0.q;let k=q.findIndex(z=>v<z);   // media 0-60 cm pesata sugli spessori
+      terreno[i]=k<0?100:k===0?0:5*(k-1+(v-q[k-1])/((q[k]-q[k-1])||1))})}catch(e){}
+}
 async function daMeteo(){
   if(Date.now()-previstoAlle<18e5)return;
+  await daSuolo();
   try{const p=k=>BACINI.map(b=>b.monte[k]).join(',');
     const j=await leggi(`https://api.open-meteo.com/v1/forecast?latitude=${p(0)}&longitude=${p(1)}&hourly=precipitation&forecast_hours=24&timezone=UTC`);
     previsto=j.map(x=>{const v=x.hourly.precipitation.map(n=>+n||0),mx=Math.max(...v);
@@ -306,6 +321,11 @@ function riquadro(b,i){
   const f=previsto&&previsto[i];
   c.append(h('p','prev',!f?'Previsione a monte non disponibile':f.mm<.5?'Prossime 24 ore a monte: niente pioggia prevista':
     `Prossime 24 ore a monte: ${Math.round(f.mm)} mm previsti, di più verso le ${fOra.format(dt(f.t))}`));
+  if(b.suolo){const u=terreno[i],e=u==null;
+    const nome=e?'':u<20?'molto asciutto':u<40?'asciutto':u<60?'nella media':u<80?'umido':u<95?'molto bagnato':'quasi saturo';
+    c.append(h('p','prev',e?`Terreno ${b.suolo.dove}: non disponibile`:`Terreno ${b.suolo.dove}: ${nome}`));
+    if(!e){const bar=h('div','umido'),f2=h('i');f2.style.width=Math.max(2,u)+'%';bar.append(f2);bar.setAttribute('aria-hidden','true');
+      c.append(bar,h('p','pic',`Nei primi 60 cm c’è più acqua del ${Math.round(u)}% dei giorni dal 2017. Stima da modello.`))}}
   const d=h('details'),ol=h('div','corsa');d.append(h('summary','','Quanto impiega la piena'));
   b.corsa.forEach((x,k)=>ol.append(h('span',k%2?'ore':'luogo',x)));d.append(ol);
   if(b.nov)d.append(h('p','',b.nov));
