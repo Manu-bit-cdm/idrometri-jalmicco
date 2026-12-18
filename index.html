@@ -279,7 +279,6 @@ function scheda(st){
     i.style.width=Math.max(0,e.v)/max*100+'%';i.style.background=colore(st,e.v);b.append(i);
     st.soglie.forEach(x=>{if(x<max*.99){const k=h('b');k.style.left=x/max*100+'%';b.append(k)}});c.append(b);
   }else{const f=tendenza(e);c.append(h('p','frase',f[0].toUpperCase()+f.slice(1)))}
-  if(st.nov25!=null)c.append(h('p','frase nov',`Alluvione del 17 novembre 2025: ${st.nov25almeno?'almeno ':''}${n2(st.nov25)} m`));
   if(st.stima)c.append(h('p','nota','Guardia stimata, non ufficiale: ricavata confrontando le piene del 2026 con Ponte di Versa.'));
   if(e.salti)c.append(h('p','nota','Misura instabile: nelle ultime 24 ore salta più volte di almeno 25 cm. Probabile disturbo del sensore.'));
   const on=aperte.has(st.id),p=h('div','piede'),bt=h('button','',on?'Chiudi il grafico':'Vedi il grafico');
