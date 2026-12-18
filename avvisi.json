@@ -1,37 +1,37 @@
 {
  "203": {
   "gradino": 0,
-  "fino": 29960340,
+  "fino": 29960355,
   "fermo": false,
-  "salita": 0
+  "salita": 29960355
  },
  "141": {
   "gradino": 0,
-  "fino": 29960340,
+  "fino": 29960355,
   "fermo": false,
   "salita": 0
  },
  "125": {
   "gradino": 0,
-  "fino": 29960340,
+  "fino": 29960355,
   "fermo": false,
   "salita": 0
  },
  "67": {
   "gradino": 0,
-  "fino": 29960340,
+  "fino": 29960355,
   "fermo": false,
   "salita": 0
  },
  "115": {
   "gradino": 0,
-  "fino": 29960340,
+  "fino": 29960355,
   "fermo": false,
   "salita": 0
  },
  "630": {
   "gradino": 0,
-  "fino": 29960340,
+  "fino": 29960355,
   "fermo": false,
   "salita": 0
  },
@@ -57,5 +57,11 @@
   "fermo": true,
   "salita": 0
  },
- "scolmatore": 0
+ "scolmatore": 0,
+ "86": {
+  "gradino": 0,
+  "fino": 29960355,
+  "fermo": false,
+  "salita": 0
+ }
 }
