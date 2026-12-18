@@ -94,7 +94,7 @@ footer p+p{margin-top:8px}
 /* pioggia = pluviometri; monte = punto della previsione; corsa = ore medie tra i colmi, piene da ottobre 2025 */
 const BACINI=[
  {nome:'Torre-Natisone',pioggia:[[221,'Musi'],[610,'Vedronza'],[515,'Matajur (Malghe Mersino)'],[36,'Cividale']],monte:[46.26,13.26],
-  corsa:['Cerneglons','circa 2 ore','Viscone','2 ore e mezza','Villesse'],
+  corsa:['Zompitta','circa 2 ore','Cerneglons','circa 2 ore','Viscone','2 ore e mezza','Villesse'],
   nov:'Lungo il Natisone, il colmo passa da Cividale e arriva a Viscone dopo circa 3 ore.'},
  {nome:'Judrio e Versa',suolo:{dove:'sulle colline dello Judrio',punto:[46.05,13.48],q:[.132,.224,.247,.277,.297,.313,.328,.341,.355,.364,.37,.377,.384,.388,.393,.397,.403,.408,.414,.42,.43]},
   pioggia:[[189,'Tribil Inferiore'],[141,'Prepotto'],[48,'Cormons']],monte:[46.10,13.57],
@@ -110,8 +110,9 @@ const BACINI=[
 ];
 const ORDINE=[3,0,1,2];   // ordine dei gruppi sulla pagina
 const STAZIONI=[
- {id:203,nome:'Viscone', fiume:'Torrente Torre', bacino:0,soglie:[2.40,3.00,3.50],nov25:1.98},
+ {id:207,nome:'Zompitta',fiume:'Torrente Torre, verso Savorgnano',bacino:0,nov25:1.30,massimo:4},   // il sensore ogni tanto segna 7 o 14 m per errore
  {id:35, nome:'Cividale',fiume:'Fiume Natisone',bacino:0,nov25:2.83,nov25almeno:true},
+ {id:203,nome:'Viscone', fiume:'Torrente Torre', bacino:0,soglie:[2.40,3.00,3.50],nov25:1.98},
  {id:141,nome:'Prepotto',fiume:'Torrente Judrio',bacino:1,soglie:[2.00,2.90],nov25:4.22},
  {id:631,nome:'Visinale',fiume:'Torrente Judrio, ponte Brazzano–Corno',bacino:1},
  {id:630,nome:'Medea',   fiume:'Torrente Judrio',bacino:1,soglie:[3.50],stima:true},
@@ -142,7 +143,8 @@ function s(tag,attr,testo){const e=document.createElementNS('http://www.w3.org/2
 
 /* ---------- dati ---------- */
 function unisci(id,punti){
-  const m=new Map(dati[id]||[]);for(const [t,v] of punti)if(Number.isFinite(t)&&Number.isFinite(v))m.set(t,v);
+  const tetto=(STAZIONI.find(x=>x.id==id)||{}).massimo??Infinity;   // scarta le letture impossibili
+  const m=new Map(dati[id]||[]);for(const [t,v] of punti)if(Number.isFinite(t)&&Number.isFinite(v)&&v<=tetto)m.set(t,v);
   const min=Date.now()/60e3-7*1440;
   dati[id]=[...m].filter(p=>p[0]>=min).sort((a,b)=>a[0]-b[0]);
 }
