@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 BASE = os.getenv('IDRO_BASE', 'https://monitor.protezionecivile.fvg.it/api')
-STAZIONI = [207, 203, 35, 141, 631, 630, 125, 88, 67, 115]
+STAZIONI = [207, 203, 86, 141, 631, 630, 125, 88, 67, 115]
 PLUVIOMETRI = [221, 193, 515, 610, 36, 189, 141, 48, 594, 517, 216, 111]
 # sensori 53 = ultima ora, 55 = 6 ore, 56 = 12 ore, 57 = ultime 24 ore
 # Slovenia (ARSO): portate e soglie dei fiumi, pioggia delle ultime 48 ore
