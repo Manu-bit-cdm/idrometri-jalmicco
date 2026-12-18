@@ -7,7 +7,7 @@ def g(u):
         except Exception:time.sleep(4)
     return {}
 B='https://monitor.protezionecivile.fvg.it/api';Z=datetime(2025,10,16);fine=datetime.now(timezone.utc).replace(tzinfo=None);job=[];out={}
-S=(207,550,29,30,91,122,7,55,203)
+S=(86,35,203)
 for s in S:
     out[s]={};a=Z
     while a<fine:job.append((s,a));a+=timedelta(days=45)
