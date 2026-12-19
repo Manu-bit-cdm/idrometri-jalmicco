@@ -213,10 +213,10 @@ async function daMeteo(){
   await daSuolo();
   try{const p=k=>BACINI.map(b=>b.monte[k]).join(',');
     // modello italiano ICON-2I (maglie di 2 km); dove manca un'ora, il modello scelto da Open-Meteo
-    const j=await leggi(`https://api.open-meteo.com/v1/forecast?latitude=${p(0)}&longitude=${p(1)}&hourly=precipitation&models=italia_meteo_arpae_icon_2i,best_match&forecast_hours=12&timezone=UTC`);
+    const j=await leggi(`https://api.open-meteo.com/v1/forecast?latitude=${p(0)}&longitude=${p(1)}&hourly=precipitation&models=italia_meteo_arpae_icon_2i,best_match&forecast_hours=24&timezone=UTC`);
     previsto=j.map(x=>{const H=x.hourly,i2=H.precipitation_italia_meteo_arpae_icon_2i||[],bm=H.precipitation_best_match||H.precipitation||[];
       const v=H.time.map((_,k)=>+(i2[k]??bm[k])||0),mx=Math.max(...v);
-      return {mm:v.reduce((a,b)=>a+b,0),mx,t:Date.parse(x.hourly.time[v.indexOf(mx)]+'Z')/60e3}});previstoAlle=Date.now()}catch(e){}
+      return {mm:v.reduce((a,b)=>a+b,0),mm12:v.slice(0,12).reduce((a,b)=>a+b,0),mx,t:Date.parse(x.hourly.time[v.indexOf(mx)]+'Z')/60e3}});previstoAlle=Date.now()}catch(e){}
 }
 
 // momento della giornata, non l'ora precisa: la previsione non è così esatta
@@ -363,8 +363,8 @@ function riquadro(b,i){
       q.append(h('td','',g?`${n}: ${g}ª soglia`:n),h('td','',ok?p[1].toLocaleString('it-IT',{maximumFractionDigits:p[1]<10?1:0})+' m³/s':'—'),h('td','',p?p[2].toLocaleString('it-IT'):'—'));s2.append(q)}
     c.append(s2)}
   const f=previsto&&previsto[i];
-  c.append(h('p','prev',!f?'Previsione non disponibile':f.mm<.5?`Prossime 12 ore ${b.zona||'a monte'}: niente pioggia prevista`:
-    `Prossime 12 ore ${b.zona||'a monte'}: ${Math.round(f.mm)} mm previsti, di più ${fascia(f.t)}`));
+  c.append(h('p','prev',!f?'Previsione non disponibile':f.mm<.5?`Pioggia prevista ${b.zona||'a monte'}: niente nelle prossime 24 ore`:
+    `Pioggia prevista ${b.zona||'a monte'}: ${Math.round(f.mm12)} mm nelle prossime 12 ore, ${Math.round(f.mm)} in 24 ore, di più ${fascia(f.t)}`));
   if(b.suolo){const u=terreno[i],e=u==null;
     const nome=e?'':u<20?'molto asciutto':u<40?'asciutto':u<60?'nella media':u<80?'umido':u<95?'molto bagnato':'quasi saturo';
     c.append(h('p','prev',e?`Terreno ${b.suolo.dove}: non disponibile`:`Terreno ${b.suolo.dove}: ${nome}`));
