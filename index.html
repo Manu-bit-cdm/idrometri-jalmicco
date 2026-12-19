@@ -193,7 +193,7 @@ async function daApi(){
   }));
 }
 // Davis di Jalmicco (ThingSpeak, sola lettura): il campo 2 è la pioggia da mezzanotte, la trasformo in somme mobili
-const CASA='https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=4330&timescale=10';
+const CASA='https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=4420&timescale=10';
 async function daCasa(){
   try{const j=await leggi(CASA),a=j.feeds.filter(f=>f.field2!=null&&f.field2!=='').map(f=>[Date.parse(f.created_at)/60e3,+f.field2]).filter(x=>x.every(Number.isFinite));
     if(a.length<2)return;const t=a[a.length-1][0];

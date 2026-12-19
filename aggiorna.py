@@ -2,6 +2,7 @@
 import json, os, re, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
 
 BASE = os.getenv('IDRO_BASE', 'https://monitor.protezionecivile.fvg.it/api')
 STAZIONI = [207, 203, 86, 141, 631, 630, 125, 88, 67, 115]
@@ -13,20 +14,20 @@ ARSO_PIOGGIA = os.getenv('ARSO_PIOGGIA', 'https://meteo.arso.gov.si/uploads/prob
 FIUMI_SI = ['8080', '8180', '8565', '8601']   # Caporetto, Salcano, Dolenje di Aidussina, Merna
 PIOGGIA_SI = ['BOVEC', 'KRN', 'AJDOV-INA_DOLENJE']
 # stazione Davis di Jalmicco su ThingSpeak, chiave di sola lettura: il campo 2 è la pioggia da mezzanotte
-CASA = os.getenv('CASA', 'https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=4330&timescale=10')
+CASA = os.getenv('CASA', 'https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=4420&timescale=10')
 ora = datetime.now(timezone.utc)
 q = urllib.parse.urlencode({
     'from': (ora - timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S'),
     'to': (ora + timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S'),
     'last': 10000, 'offset': 0}, quote_via=urllib.parse.quote)
 
-def scarica(sid, sensore=24, q=q):
+def scarica(sid, sensore=24, q=q, prove=3):
     req = urllib.request.Request(
         f'{BASE}/stations/{sid}/sensors/{sensore}/measures?{q}',
         headers={'Accept': 'application/json', 'User-Agent': 'idrometri-jalmicco'})
-    for prova in range(3):
+    for prova in range(prove):
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=30 if prove > 1 else 20) as r:
                 d = json.load(r)
             if d.get('result') != 'OK':
                 raise RuntimeError('risposta non valida')
@@ -38,7 +39,7 @@ def scarica(sid, sensore=24, q=q):
                 punti[int(t.timestamp()) // 60] = round(float(m['value']), 3)
             return [[t, v] for t, v in sorted(punti.items())]
         except Exception:
-            if prova == 2:
+            if prova == prove - 1:
                 raise
             time.sleep(3 * (prova + 1))
 
@@ -73,22 +74,24 @@ def tre_giorni(sid, t, mm48):
         da = datetime.fromtimestamp((t - 2940) * 60, timezone.utc)
         qv = urllib.parse.urlencode({'from': da.strftime('%Y-%m-%d %H:%M:%S'), 'to': (da + timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),
                                      'last': 100, 'offset': 0}, quote_via=urllib.parse.quote)
-        prima = min(scarica(sid, 57, qv), key=lambda p: abs(p[0] - (t - 2880)))
+        prima = min(scarica(sid, 57, qv, prove=1), key=lambda p: abs(p[0] - (t - 2880)))
         return round(mm48 + prima[1], 1) if abs(prima[0] - (t - 2880)) <= 30 else None
     except Exception:
         return None
-for sid in PLUVIOMETRI:
+def un_pluviometro(sid):
     try:
         uno, giorno = scarica(sid, 53, q1), scarica(sid, 57, q1)
         if uno and giorno:
             riga = [giorno[-1][0], uno[-1][1], giorno[-1][1]]   # [minuti, mm in 1 ora, mm in 24 ore]
-            for s in (55, 56, 58):   # 6, 12 e 48 ore, su tutti i pluviometri
-                try: riga.append(scarica(sid, s, q1)[-1][1])
+            for s in (55, 56, 58):   # 6, 12 e 48 ore: un solo tentativo, sono dati in più
+                try: riga.append(scarica(sid, s, q1, prove=1)[-1][1])
                 except Exception: riga.append(None)
             riga.append(tre_giorni(sid, riga[0], riga[5]))
             pioggia[str(sid)] = riga
     except Exception as e:
         print('Pluviometro', sid, 'non scaricato:', type(e).__name__)
+with ThreadPoolExecutor(4) as ex:   # quattro pluviometri alla volta, così il controllo resta breve
+    list(ex.map(un_pluviometro, PLUVIOMETRI))
 def pagina(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'idrometri-jalmicco'})
     with urllib.request.urlopen(req, timeout=40) as r:
