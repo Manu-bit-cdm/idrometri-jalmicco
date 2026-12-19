@@ -13,7 +13,7 @@ ARSO_PIOGGIA = os.getenv('ARSO_PIOGGIA', 'https://meteo.arso.gov.si/uploads/prob
 FIUMI_SI = ['8080', '8180', '8565', '8601']   # Caporetto, Salcano, Dolenje di Aidussina, Merna
 PIOGGIA_SI = ['BOVEC', 'KRN', 'AJDOV-INA_DOLENJE']
 # stazione Davis di Jalmicco su ThingSpeak, chiave di sola lettura: il campo 2 è la pioggia da mezzanotte
-CASA = os.getenv('CASA', 'https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=1450&timescale=10')
+CASA = os.getenv('CASA', 'https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=2890&timescale=10')
 ora = datetime.now(timezone.utc)
 q = urllib.parse.urlencode({
     'from': (ora - timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S'),
@@ -71,7 +71,7 @@ for sid in PLUVIOMETRI:
         uno, giorno = scarica(sid, 53, q1), scarica(sid, 57, q1)
         if uno and giorno:
             riga = [giorno[-1][0], uno[-1][1], giorno[-1][1]]   # [minuti, mm in 1 ora, mm in 24 ore]
-            for s in (55, 56):   # 6 e 12 ore, su tutti i pluviometri
+            for s in (55, 56, 58):   # 6, 12 e 48 ore, su tutti i pluviometri
                 try: riga.append(scarica(sid, s, q1)[-1][1])
                 except Exception: riga.append(None)
             pioggia[str(sid)] = riga
@@ -97,7 +97,9 @@ for nome in PIOGGIA_SI:
         punti = {int(datetime.strptime(a, '%Y-%m-%d %H:%M').replace(tzinfo=timezone.utc).timestamp()) // 60: float(b or 0) for a, b in righe}
         t = max(punti)
         somma = lambda minuti: round(sum(v for x, v in punti.items() if x > t - minuti), 1)
-        pioggia['si_' + nome] = [t, somma(60), somma(1440), somma(360), somma(720)]
+        pioggia['si_' + nome] = [t, somma(60), somma(1440), somma(360), somma(720),
+                                 somma(2880) if t - min(punti) >= 2850 else None]   # 48 ore solo se la pagina le copre
+        print(nome, 'ore coperte:', (t - min(punti)) // 60)
     except Exception as e:
         print('Pioggia', nome, 'non scaricata:', type(e).__name__)
 try:
@@ -106,7 +108,7 @@ try:
     t = a[-1][0]
     cresce = [(y[0], y[1] - x[1] if y[1] >= x[1] else y[1]) for x, y in zip(a, a[1:])]   # a mezzanotte riparte da zero
     mm = lambda minuti: round(sum(v for x, v in cresce if x > t - minuti), 1)
-    pioggia['casa'] = [t, mm(60), mm(1440), mm(360), mm(720)]
+    pioggia['casa'] = [t, mm(60), mm(1440), mm(360), mm(720), mm(2880) if t - a[0][0] >= 2850 else None]
     print('Jalmicco:', len(a), 'letture', pioggia['casa'][1:])
 except Exception as e:
     print('Stazione di Jalmicco non scaricata:', type(e).__name__)

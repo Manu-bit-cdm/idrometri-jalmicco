@@ -171,7 +171,7 @@ def controlla_slovenia(fiumi, stato):
 
 def controlla_pioggia(pioggia, stato):
     """1: almeno 50 mm in 6 ore in un punto. 2: almeno 80 mm in 12 ore. Torna a zero quando smette davvero."""
-    letti = [(n, pioggia[s]) for s, n in SCOLMATORE.items() if len(pioggia.get(s, [])) == 5 and None not in pioggia[s] and adesso - pioggia[s][0] <= FERMO]
+    letti = [(n, pioggia[s]) for s, n in SCOLMATORE.items() if len(pioggia.get(s, [])) >= 5 and None not in pioggia[s][:5] and adesso - pioggia[s][0] <= FERMO]
     if not letti:
         return 0
     n6, p6 = max(letti, key=lambda x: x[1][3])

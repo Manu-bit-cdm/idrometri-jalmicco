@@ -57,7 +57,7 @@ h3{font-size:1.4rem;font-weight:600;line-height:1.2}
 .bacino table{width:100%;border-collapse:collapse}
 .bacino th{font-weight:400;text-align:right;padding:2px 0 4px}.bacino td{text-align:right;color:var(--txt);padding:3px 0;font-variant-numeric:tabular-nums}
 .bacino th:first-child,.bacino td:first-child{text-align:left}
-.bacino .slo{margin-top:10px}.bacino .pic+.pic{margin-top:8px}.bacino td+td,.bacino th+th{padding-left:10px;white-space:nowrap}.bacino .su1 td{color:var(--presidio1);font-weight:600}.bacino .su2 td{color:var(--presidio2);font-weight:600}
+.bacino .slo{margin-top:10px}.bacino .pic+.pic{margin-top:8px}.bacino td+td,.bacino th+th{padding-left:7px;white-space:nowrap}.bacino table:not(.slo){font-size:.86rem}.bacino table:not(.slo) td:first-child{line-height:1.2}.bacino .su1 td{color:var(--presidio1);font-weight:600}.bacino .su2 td{color:var(--presidio2);font-weight:600}
 .umido{height:8px;border-radius:99px;background:var(--line);margin-top:6px;overflow:hidden}.umido i{display:block;height:100%;border-radius:99px;background:#6fb3e0}
 .pic{font-size:.8rem;margin-top:5px;line-height:1.4}
 .prev{margin-top:8px;color:var(--txt);line-height:1.4}
@@ -179,16 +179,16 @@ async function daApi(){
   await Promise.allSettled(BACINI.flatMap(b=>b.pioggia.map(p=>[...p,b.lunga])).filter(p=>typeof p[0]==='number').map(async ([id,,lunga])=>{
     const ult=async sen=>{const j=await leggi(`${API}/stations/${id}/sensors/${sen}/measures?from=${iso(new Date(Date.now()-108e5))}&to=${iso(new Date(Date.now()+864e5))}&last=100&offset=0`);
       const m=(j.measures||[]).filter(x=>x.value!=null).map(x=>[Date.parse(x.dt.replace(' ','T')+'Z')/60e3,+x.value]).sort((a,b)=>a[0]-b[0]);return m[m.length-1]};
-    const [a,b,c,e]=await Promise.all([53,57,55,56].map(ult));if(a&&b)piove[id]=[b[0],a[1],b[1],c?c[1]:null,e?e[1]:null];
+    const [a,b,c,e,f]=await Promise.all([53,57,55,56,58].map(ult));if(a&&b)piove[id]=[b[0],a[1],b[1],c?c[1]:null,e?e[1]:null,f?f[1]:null];
   }));
 }
 // Davis di Jalmicco (ThingSpeak, sola lettura): il campo 2 è la pioggia da mezzanotte, la trasformo in somme mobili
-const CASA='https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=1450&timescale=10';
+const CASA='https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=2890&timescale=10';
 async function daCasa(){
   try{const j=await leggi(CASA),a=j.feeds.filter(f=>f.field2!=null&&f.field2!=='').map(f=>[Date.parse(f.created_at)/60e3,+f.field2]).filter(x=>x.every(Number.isFinite));
     if(a.length<2)return;const t=a[a.length-1][0];
     const somma=m=>a.reduce((s,x,i)=>i&&x[0]>t-m?s+(x[1]>=a[i-1][1]?x[1]-a[i-1][1]:x[1]):s,0);
-    piove.casa=[t,somma(60),somma(1440),somma(360),somma(720)]}catch(e){}
+    piove.casa=[t,somma(60),somma(1440),somma(360),somma(720),t-a[0][0]>=2850?somma(2880):null]}catch(e){}
 }
 async function daSlovenia(){
   try{const c=new AbortController(),to=setTimeout(()=>c.abort(),12000);
@@ -342,8 +342,8 @@ const mm=x=>x.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDig
 const apertiB=new Set();
 function riquadro(b,i){
   const c=h('div','bacino'),t=h('table'),r=h('tr');
-  const col=[1,3,4,2];   // 1, 6, 12 e 24 ore
-  ['Pioggia in mm','1 ora','6 ore','12 ore','24 ore'].forEach(x=>r.append(h('th','',x)));t.append(r);
+  const col=[1,3,4,2,5];   // 1, 6, 12, 24 e 48 ore
+  ['Pioggia (mm)','1h','6h','12h','24h','48h'].forEach(x=>r.append(h('th','',x)));t.append(r);
   for(const [id,n] of b.pioggia){const p=piove[id],ok=p&&Date.now()/60e3-p[0]<180,q=h('tr');
     if(b.lunga&&ok)q.className=p[4]>=80?'su2':p[3]>=50?'su1':'';   // stesse soglie degli avvisi
     q.append(h('td','',n),...col.map(k=>h('td','',ok&&p[k]!=null?mm(p[k]):'—')));t.append(q)}
