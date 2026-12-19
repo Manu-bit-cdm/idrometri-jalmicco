@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f181c">
+<meta name="author" content="Manu Colitti">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Idrometri Bacino Torre-Isonzo</title>
@@ -73,10 +74,13 @@ h3{font-size:1.4rem;font-weight:600;line-height:1.2}
 button:focus-visible,a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 footer{font-size:.82rem;color:var(--mut);line-height:1.6;margin-top:24px}
 footer p+p{margin-top:8px}
+.firma{width:100%;margin-top:-6px;font-size:.85rem;color:var(--mut);letter-spacing:.02em}
+.autore{color:#dde6e9;font-weight:500}
 </style>
 </head>
 <body>
 <header><h1>Idrometri Bacino Torre-Isonzo</h1>
+  <p class="firma">di Manu Colitti</p>
   <div class="status" role="status"><i class="dot" id="dot"></i><span id="agg">carico…</span></div></header>
 <main>
   <div class="avviso" id="msg" hidden></div>
@@ -85,6 +89,7 @@ footer p+p{margin-top:8px}
     <p>Il livello è riferito allo zero del singolo idrometro, non è la profondità dell’acqua: può essere negativo e non si confronta tra stazioni diverse.</p>
     <p>Soglie di Viscone, Versa, Mariano e Pieris dalla tabella regionale del servizio di piena, di Gradisca da un documento della Protezione Civile del 2014, di Prepotto da un bollettino del 2024. Quella di Medea è solo una stima. Potrebbero essere cambiate. Dati non validati: per le allerte valgono solo i canali ufficiali.</p>
     <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; pioggia a Jalmicco: stazione Davis di Manu; Slovenia: <a href="https://www.arso.gov.si/">ARSO</a>; pioggia prevista e umidità del terreno <a href="https://open-meteo.com/">Open-Meteo</a> (pioggia: modello ICON-2I di ItaliaMeteo-Arpae), CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
+    <p class="autore">© 2026 Manu Colitti · ideata e curata da Manu Colitti, Jalmicco</p>
   </footer>
 </main>
 <script>
