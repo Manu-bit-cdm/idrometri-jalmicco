@@ -13,7 +13,7 @@ ARSO_PIOGGIA = os.getenv('ARSO_PIOGGIA', 'https://meteo.arso.gov.si/uploads/prob
 FIUMI_SI = ['8080', '8180', '8565', '8601']   # Caporetto, Salcano, Dolenje di Aidussina, Merna
 PIOGGIA_SI = ['BOVEC', 'KRN', 'AJDOV-INA_DOLENJE']
 # stazione Davis di Jalmicco su ThingSpeak, chiave di sola lettura: il campo 2 è la pioggia da mezzanotte
-CASA = os.getenv('CASA', 'https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=2890&timescale=10')
+CASA = os.getenv('CASA', 'https://api.thingspeak.com/channels/3430598/fields/2.json?api_key=Y9NJBIEJECVVQMCD&minutes=4330&timescale=10')
 ora = datetime.now(timezone.utc)
 q = urllib.parse.urlencode({
     'from': (ora - timedelta(days=7)).strftime('%Y-%m-%d %H:%M:%S'),
@@ -66,6 +66,17 @@ q1 = urllib.parse.urlencode({
     'from': (ora - timedelta(hours=3)).strftime('%Y-%m-%d %H:%M:%S'),
     'to': (ora + timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S'),
     'last': 100, 'offset': 0}, quote_via=urllib.parse.quote)
+def tre_giorni(sid, t, mm48):
+    # 72 ore = ultime 48 ore + le 24 ore misurate 48 ore fa (la Protezione Civile non dà le 72 ore)
+    if mm48 is None: return None
+    try:
+        da = datetime.fromtimestamp((t - 2940) * 60, timezone.utc)
+        qv = urllib.parse.urlencode({'from': da.strftime('%Y-%m-%d %H:%M:%S'), 'to': (da + timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),
+                                     'last': 100, 'offset': 0}, quote_via=urllib.parse.quote)
+        prima = min(scarica(sid, 57, qv), key=lambda p: abs(p[0] - (t - 2880)))
+        return round(mm48 + prima[1], 1) if abs(prima[0] - (t - 2880)) <= 30 else None
+    except Exception:
+        return None
 for sid in PLUVIOMETRI:
     try:
         uno, giorno = scarica(sid, 53, q1), scarica(sid, 57, q1)
@@ -74,6 +85,7 @@ for sid in PLUVIOMETRI:
             for s in (55, 56, 58):   # 6, 12 e 48 ore, su tutti i pluviometri
                 try: riga.append(scarica(sid, s, q1)[-1][1])
                 except Exception: riga.append(None)
+            riga.append(tre_giorni(sid, riga[0], riga[5]))
             pioggia[str(sid)] = riga
     except Exception as e:
         print('Pluviometro', sid, 'non scaricato:', type(e).__name__)
@@ -108,7 +120,7 @@ try:
     t = a[-1][0]
     cresce = [(y[0], y[1] - x[1] if y[1] >= x[1] else y[1]) for x, y in zip(a, a[1:])]   # a mezzanotte riparte da zero
     mm = lambda minuti: round(sum(v for x, v in cresce if x > t - minuti), 1)
-    pioggia['casa'] = [t, mm(60), mm(1440), mm(360), mm(720), mm(2880) if t - a[0][0] >= 2850 else None]
+    pioggia['casa'] = [t, mm(60), mm(1440), mm(360), mm(720), mm(2880) if t - a[0][0] >= 2850 else None, mm(4320) if t - a[0][0] >= 4290 else None]
     print('Jalmicco:', len(a), 'letture', pioggia['casa'][1:])
 except Exception as e:
     print('Stazione di Jalmicco non scaricata:', type(e).__name__)
