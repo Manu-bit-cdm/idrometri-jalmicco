@@ -84,7 +84,7 @@ footer p+p{margin-top:8px}
   <footer>
     <p>Il livello è riferito allo zero del singolo idrometro, non è la profondità dell’acqua: può essere negativo e non si confronta tra stazioni diverse.</p>
     <p>Soglie di Viscone, Versa, Mariano e Pieris dalla tabella regionale del servizio di piena, di Gradisca da un documento della Protezione Civile del 2014, di Prepotto da un bollettino del 2024. Quella di Medea è solo una stima. Potrebbero essere cambiate. Dati non validati: per le allerte valgono solo i canali ufficiali.</p>
-    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; pioggia a Jalmicco: stazione Davis di Manu; Slovenia: <a href="https://www.arso.gov.si/">ARSO</a>; pioggia prevista e umidità del terreno <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
+    <p>Dati: <a href="https://monitor.protezionecivile.fvg.it/">Protezione Civile FVG</a>, CC BY 4.0; pioggia a Jalmicco: stazione Davis di Manu; Slovenia: <a href="https://www.arso.gov.si/">ARSO</a>; pioggia prevista e umidità del terreno <a href="https://open-meteo.com/">Open-Meteo</a> (pioggia: modello ICON-2I di ItaliaMeteo-Arpae), CC BY 4.0 · <a href="https://manu-bit-cdm.github.io/meteo-jalmicco/">Stazione meteo Jalmicco</a></p>
   </footer>
 </main>
 <script>
@@ -212,11 +212,20 @@ async function daMeteo(){
   if(Date.now()-previstoAlle<18e5)return;
   await daSuolo();
   try{const p=k=>BACINI.map(b=>b.monte[k]).join(',');
-    const j=await leggi(`https://api.open-meteo.com/v1/forecast?latitude=${p(0)}&longitude=${p(1)}&hourly=precipitation&forecast_hours=24&timezone=UTC`);
-    previsto=j.map(x=>{const v=x.hourly.precipitation.map(n=>+n||0),mx=Math.max(...v);
+    // modello italiano ICON-2I (maglie di 2 km); dove manca un'ora, il modello scelto da Open-Meteo
+    const j=await leggi(`https://api.open-meteo.com/v1/forecast?latitude=${p(0)}&longitude=${p(1)}&hourly=precipitation&models=italia_meteo_arpae_icon_2i,best_match&forecast_hours=24&timezone=UTC`);
+    previsto=j.map(x=>{const H=x.hourly,i2=H.precipitation_italia_meteo_arpae_icon_2i||[],bm=H.precipitation_best_match||H.precipitation||[];
+      const v=H.time.map((_,k)=>+(i2[k]??bm[k])||0),mx=Math.max(...v);
       return {mm:v.reduce((a,b)=>a+b,0),mx,t:Date.parse(x.hourly.time[v.indexOf(mx)]+'Z')/60e3}});previstoAlle=Date.now()}catch(e){}
 }
 
+// momento della giornata, non l'ora precisa: la previsione non è così esatta
+function fascia(t){
+  const d=dt(t),ora=+new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'numeric',hourCycle:'h23'}).format(d);
+  const g=x=>new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',dateStyle:'short'}).format(x);
+  const dom=g(d)!==g(new Date());
+  return ora<6?(dom?'nella notte':'stanotte'):ora<12?(dom?'domattina':'in mattinata'):ora<18?(dom?'domani pomeriggio':'nel pomeriggio'):(dom?'domani sera':'in serata');
+}
 /* ---------- calcoli ---------- */
 const med=a=>{const b=[...a].sort((x,y)=>x-y),k=b.length>>1;return b.length%2?b[k]:(b[k-1]+b[k])/2};
 function esame(st){
@@ -355,7 +364,7 @@ function riquadro(b,i){
     c.append(s2)}
   const f=previsto&&previsto[i];
   c.append(h('p','prev',!f?'Previsione non disponibile':f.mm<.5?`Prossime 24 ore ${b.zona||'a monte'}: niente pioggia prevista`:
-    `Prossime 24 ore ${b.zona||'a monte'}: ${Math.round(f.mm)} mm previsti, di più verso le ${fOra.format(dt(f.t))}`));
+    `Prossime 24 ore ${b.zona||'a monte'}: ${Math.round(f.mm)} mm previsti, di più ${fascia(f.t)}`));
   if(b.suolo){const u=terreno[i],e=u==null;
     const nome=e?'':u<20?'molto asciutto':u<40?'asciutto':u<60?'nella media':u<80?'umido':u<95?'molto bagnato':'quasi saturo';
     c.append(h('p','prev',e?`Terreno ${b.suolo.dove}: non disponibile`:`Terreno ${b.suolo.dove}: ${nome}`));
