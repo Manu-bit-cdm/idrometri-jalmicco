@@ -118,8 +118,14 @@ for nome in PIOGGIA_SI:
     except Exception as e:
         print('Pioggia', nome, 'non scaricata:', type(e).__name__)
 try:
-    a = [(int(datetime.strptime(f['created_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp()) // 60, float(f['field2']))
-         for f in json.loads(pagina(CASA))['feeds'] if f.get('field2')]
+    # ThingSpeak dà al massimo 8000 letture per volta: le 72 ore le chiedo in due pezzi
+    ieri = (datetime.now(timezone.utc) - timedelta(minutes=2850)).strftime('%Y-%m-%d%%20%H:%M:%S')
+    prima = (datetime.now(timezone.utc) - timedelta(minutes=4440)).strftime('%Y-%m-%d%%20%H:%M:%S')
+    feeds = json.loads(pagina(CASA.replace('minutes=4420', 'minutes=2890')))['feeds']
+    try: feeds += json.loads(pagina(CASA.replace('minutes=4420', f'start={prima}&end={ieri}')))['feeds']
+    except Exception: pass
+    a = sorted({int(datetime.strptime(f['created_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp()) // 60: float(f['field2'])
+                for f in feeds if f.get('field2')}.items())
     t = a[-1][0]
     cresce = [(y[0], y[1] - x[1] if y[1] >= x[1] else y[1]) for x, y in zip(a, a[1:])]   # a mezzanotte riparte da zero
     mm = lambda minuti: round(sum(v for x, v in cresce if x > t - minuti), 1)

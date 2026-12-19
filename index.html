@@ -198,7 +198,7 @@ async function daCasa(){
   try{const j=await leggi(CASA),a=j.feeds.filter(f=>f.field2!=null&&f.field2!=='').map(f=>[Date.parse(f.created_at)/60e3,+f.field2]).filter(x=>x.every(Number.isFinite));
     if(a.length<2)return;const t=a[a.length-1][0];
     const somma=m=>a.reduce((s,x,i)=>i&&x[0]>t-m?s+(x[1]>=a[i-1][1]?x[1]-a[i-1][1]:x[1]):s,0);
-    piove.casa=[t,somma(60),somma(1440),somma(360),somma(720),t-a[0][0]>=2850?somma(2880):null,t-a[0][0]>=4290?somma(4320):null]}catch(e){}
+    piove.casa=[t,somma(60),somma(1440),somma(360),somma(720),t-a[0][0]>=2850?somma(2880):null,t-a[0][0]>=4290?somma(4320):(piove.casa&&piove.casa[6]!=null&&t-piove.casa[0]<60?piove.casa[6]:null)]}catch(e){}
 }
 async function daSlovenia(){
   try{const c=new AbortController(),to=setTimeout(()=>c.abort(),12000);
