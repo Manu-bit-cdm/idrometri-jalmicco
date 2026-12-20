@@ -48,8 +48,9 @@ try:
         vecchio = json.load(f)
         stazioni, pioggia = vecchio.get('stazioni', {}), vecchio.get('pioggia', {})
         slovenia = vecchio.get('slovenia', {})
+        archivio_si = vecchio.get('archivio_si', {})   # pioggia slovena tenuta da noi: l'ARSO mostra solo 48 ore
 except (FileNotFoundError, json.JSONDecodeError):
-    stazioni, pioggia, slovenia = {}, {}, {}
+    stazioni, pioggia, slovenia, archivio_si = {}, {}, {}, {}
 
 riuscite = 0
 for sid in STAZIONI:
@@ -109,11 +110,16 @@ except Exception as e:
 for nome in PIOGGIA_SI:
     try:
         righe = re.findall(r'id="valid_UTC">([^<]+)<.*?id="rr_val">([^<]*)<', pagina(ARSO_PIOGGIA.format(nome)).decode(), re.S)
-        punti = {int(datetime.strptime(a, '%Y-%m-%d %H:%M').replace(tzinfo=timezone.utc).timestamp()) // 60: float(b or 0) for a, b in righe}
-        t = max(punti)
+        nuovi = {int(datetime.strptime(a, '%Y-%m-%d %H:%M').replace(tzinfo=timezone.utc).timestamp()) // 60: float(b or 0) for a, b in righe}
+        t = max(nuovi)
+        # unisco con quanto salvato nei giri precedenti e tengo poco più di 72 ore
+        punti = {int(x): v for x, v in archivio_si.get(nome, []) if int(x) > t - 4400}
+        punti.update(nuovi)
+        archivio_si[nome] = sorted([x, v] for x, v in punti.items())
         somma = lambda minuti: round(sum(v for x, v in punti.items() if x > t - minuti), 1)
         pioggia['si_' + nome] = [t, somma(60), somma(1440), somma(360), somma(720),
-                                 somma(2880) if t - min(punti) >= 2850 else None]   # 48 ore solo se la pagina le copre
+                                 somma(2880) if t - min(punti) >= 2850 else None,   # 48 e 72 ore solo se i dati le coprono
+                                 somma(4320) if t - min(punti) >= 4290 else None]
         print(nome, 'ore coperte:', (t - min(punti)) // 60)
     except Exception as e:
         print('Pioggia', nome, 'non scaricata:', type(e).__name__)
@@ -136,5 +142,5 @@ except Exception as e:
 if not riuscite:
     raise SystemExit('Nessuna stazione raggiunta')
 with open('dati.json', 'w', encoding='utf-8') as f:
-    json.dump({'scaricato': ora.isoformat(timespec='seconds'), 'stazioni': stazioni, 'pioggia': pioggia, 'slovenia': slovenia},
+    json.dump({'scaricato': ora.isoformat(timespec='seconds'), 'stazioni': stazioni, 'pioggia': pioggia, 'slovenia': slovenia, 'archivio_si': archivio_si},
               f, separators=(',', ':'))
