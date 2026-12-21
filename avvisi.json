@@ -1,49 +1,49 @@
 {
  "203": {
   "gradino": 1,
-  "fino": 29963685,
+  "fino": 29963700,
   "fermo": false,
   "salita": 29960370
  },
  "141": {
   "gradino": 0,
-  "fino": 29963685,
+  "fino": 29963700,
   "fermo": false,
   "salita": 29962365
  },
  "125": {
   "gradino": 0,
-  "fino": 29963685,
+  "fino": 29963700,
   "fermo": false,
   "salita": 0
  },
  "67": {
   "gradino": 2,
-  "fino": 29963685,
+  "fino": 29963700,
   "fermo": false,
   "salita": 29960610
  },
  "115": {
   "gradino": 2,
-  "fino": 29963685,
+  "fino": 29963700,
   "fermo": false,
   "salita": 29960745
  },
  "630": {
   "gradino": 0,
-  "fino": 29963685,
+  "fino": 29963700,
   "fermo": false,
   "salita": 0
  },
  "631": {
   "gradino": 0,
-  "fino": 29963580,
-  "fermo": true,
+  "fino": 29963700,
+  "fermo": false,
   "salita": 0
  },
  "88": {
   "gradino": 0,
-  "fino": 29963685,
+  "fino": 29963700,
   "fermo": false,
   "salita": 29962380
  },
@@ -60,7 +60,7 @@
  "scolmatore": 0,
  "86": {
   "gradino": 0,
-  "fino": 29963685,
+  "fino": 29963700,
   "fermo": false,
   "salita": 0
  }
